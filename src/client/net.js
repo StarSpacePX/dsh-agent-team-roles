@@ -62,9 +62,26 @@ async function command(body) {
   return started;
 }
 
+/** 当前会话 id：团队模式按会话存，读状态与翻开关都要带上它。
+ * 由 entry 在会话切换时写入（uiSession.adapter.current 的订阅），这里只存不改。
+ * @type {string} */
+let stateSessionId = '';
+
+/** @param {string} sessionId 当前会话 id（空串表示还不知道） */
+function setStateSession(sessionId) {
+  stateSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
+}
+
+/** @returns {string} 最近一次写入的当前会话 id（空串表示还不知道） */
+function getStateSession() {
+  return stateSessionId;
+}
+
 /** @returns {Promise<object>} 宿主侧当前状态。 */
 async function fetchState() {
-  const response = await requestWithRetry(STATE_URL, { headers: { accept: 'application/json' } });
+  const url =
+    stateSessionId === '' ? STATE_URL : `${STATE_URL}?sessionId=${encodeURIComponent(stateSessionId)}`;
+  const response = await requestWithRetry(url, { headers: { accept: 'application/json' } });
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new Error((payload && payload.error) || `HTTP ${response.status}`);
   return payload;
@@ -85,4 +102,4 @@ async function fetchArbiterWorkspace() {
   return dir.trim();
 }
 
-export { timedFetch, requestWithRetry, inflightCommands, command, fetchState, fetchArbiterWorkspace };
+export { timedFetch, requestWithRetry, inflightCommands, command, fetchState, fetchArbiterWorkspace, getStateSession, setStateSession };

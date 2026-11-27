@@ -2,6 +2,7 @@
 // 容器视图：工具条 / 开关 / 新建行；列区交给 columns。
 
 import { TeamRolesColumns } from './team-roles-columns.js';
+import { getStateSession } from './../net.js';
 import { describe, info, note } from './../notes.js';
 import { h } from './../react.js';
 import { styles } from './../styles.js';
@@ -67,11 +68,16 @@ function TeamRolesView(vm) {
 // （没有 pluginManager）。把最后一种画成普通的「关」会让人以为点一下就能开。
         disabled: busy || state.team === undefined || state.team.available !== true,
         onChange: async (event) => {
-          const payload = await run({ action: 'set-team', enabled: event.target.checked });
+// 团队模式按会话存：宿主要知道这是哪个会话的开关。
+          const payload = await run({
+            action: 'set-team',
+            enabled: event.target.checked,
+            sessionId: getStateSession(),
+          });
           setTeamResult(payload && payload.result ? payload.result : null);
         },
       }),
-      '启用智能体团队',
+      '启用当前会话 teams',
       info(
         state.team === undefined ? 'hostStale' : state.team.available !== true ? 'teamUnavailable' : state.team.enabled === true ? 'teamOn' : 'teamOff',
         note(
@@ -80,15 +86,14 @@ function TeamRolesView(vm) {
             : state.team.available !== true
               ? state.team.reason
               : state.team.enabled === true
-                ? `团队运行时已开${state.team.version ? `，组合包 ${state.team.version}` : ''}；委派的成员按名字认领同名角色。`
-                : '默认关。打开后 dsh 会把这个组合包选进 profile 的组合，团队协作工具随之出现。',
+                ? '这个会话的团队模式已开；委派的成员按名字认领同名角色。'
+                : '默认关。打开后这个会话就是 Team Lead，任务板与具名成员随之出现；即时生效，不用重启。',
           state.bindMembersSource === 'config'
             ? '插件配置里的 bindMembers 已强制打开成员绑定，这个开关关掉它也不受影响。'
             : '',
         ),
         {
-// {version} 是 DEFAULT_NOTES 里的占位，带上这一句才不会留下字面量。
-          version: state.team !== undefined && state.team.version ? `，组合包 ${state.team.version}` : '',
+          version: '',
           reason: state.team === undefined ? '' : state.team.reason || '',
         },
       ),

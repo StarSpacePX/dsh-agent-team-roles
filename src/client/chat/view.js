@@ -5,50 +5,18 @@ import { React, h } from './../react.js';
 import { chatStyles } from './../styles.js';
 import { chat, T, withAlpha } from './../tokens.js';
 import { useRoleColors } from './colors.js';
-import { foldRelayMessages, formatClock } from './fold.js';
-import { foldPairs, useEventWindow, useRelayWindows, useTeamProjection } from './hooks.js';
+import { formatClock } from './fold.js';
+import { foldPairs, useTeamStream } from './hooks.js';
 import { useOrder } from './order.js';
 import { MARKDOWN_CSS, resetHostScroll } from './markdown-style.js';
 import { TeamChatEmpty } from './empty-view.js';
 import { TeamChatStats } from './stats-row.js';
 import { TeamChatGraph } from './graph-view.js';
 import { TeamChatMessages } from './message-list.js';
-function TeamChatView(props) {  const window = useEventWindow(props.subscribe, props.getWindow);
-// 宿主账本：名册、任务板、磁盘上的消息，页面打开时读一次（实时靠各会话的 eventSource 推送）。
-  const projection = useTeamProjection(props.sessionId);
-// 一条转达消息只落在**收件人**的会话日志里，所以这一页要同时看「本会话 + 同团队的其它会话」
-// 的窗口：只看本会话会漏掉反方向那一半。
-  const pageIds = React.useMemo(() => {
-    const ids = new Set([String(props.sessionId)]);
-    if (projection !== null && typeof projection === 'object' && Array.isArray(projection.members)) {
-      for (const member of projection.members) if (member?.id !== undefined) ids.add(String(member.id));
-    }
-    if (projection !== null && typeof projection === 'object' && typeof projection.teamId === 'string') {
-      ids.add(projection.teamId);
-    }
-    return [...ids];
-  }, [props.sessionId, projection]);
-  const pageKey = pageIds.join(',');
-  const partners = React.useMemo(
-    () => (typeof props.withPeers === 'function' ? props.withPeers(pageIds, props.sessionId) : []),
-    [props.withPeers, pageKey],
-  );
-  const partnerWindows = useRelayWindows(partners, pageKey);
-// 实时：窗口里出现的新消息（宿主一追加就推），和打开页面时读到的历史按 id 合并。
-  const page = React.useMemo(() => {
-    const base =
-      projection !== null && typeof projection === 'object'
-        ? projection
-        : { teamId: props.sessionId, members: [], tasks: [], messages: [] };
-    const live = foldRelayMessages([{ receiverId: props.sessionId, window }, ...partnerWindows]);
-    const byId = new Map();
-    for (const row of Array.isArray(base.messages) ? base.messages : []) byId.set(row.message.id, row);
-    for (const row of live) byId.set(row.message.id, row);
-    const messages = [...byId.values()].sort((left, right) => (left.time ?? 0) - (right.time ?? 0));
-    return { ...base, messages, hasMore: false };
-  }, [projection, window, partnerWindows, props.sessionId]);
-// 老 UI 一直读 folded，这里让它指向同一份页数据；hasMore 恒 false，不再有「往前翻」的概念。
-  const folded = page;
+function TeamChatView(props) {
+// 群聊页只消费宿主推送：首帧快照 + 后续增量，页面不再自己订阅会话事件。
+  const page = useTeamStream(props.sessionId, props.teamId);
+  const folded = page === null ? { teamId: props.sessionId, members: [], tasks: [], messages: [], hasMore: false } : { ...page, hasMore: false };
   const [busy, setBusy] = React.useState(false);
   const [expanded, setExpanded] = React.useState(() => new Set());
   const [range, setRange] = React.useState(null);
@@ -133,7 +101,8 @@ function TeamChatView(props) {  const window = useEventWindow(props.subscribe, p
     [folded, nameById],
   );
 
-// 默认周期 = 第一个 Lead @ → 最新一条消息，这样最后一条 @ 之后才到的成员回复不会被截掉。
+// 默认周期 = 第一条消息 → 最新一条消息，这样页面上看到的是完整历史。
+// 早先默认起点是「第一个 Lead @」，会把 Lead 第一次发言之前的成员消息（比如自动回传）藏掉。
 // 两个 @ 选择器只能点名 Lead @ 点，「最新」因此是它自己的空选项值。
   const leadRows = messages.filter((row) => leadIds.has(String(row.message.senderId)));
   const latest = messages[messages.length - 1];
@@ -141,7 +110,7 @@ function TeamChatView(props) {  const window = useEventWindow(props.subscribe, p
     messageId === undefined || messageId === null || messageId === ''
       ? fallback
       : leadRows.find((row) => row.message.id === messageId) ?? fallback;
-  const cycleStart = boundRow(range === null ? undefined : range.startId, leadRows[0]);
+  const cycleStart = boundRow(range === null ? undefined : range.startId, messages[0]);
   const cycleEnd = boundRow(range === null ? undefined : range.endId, latest ?? leadRows[leadRows.length - 1]);
 // 结束下拉的「最新」项也只显示时间：项名就是这个周期的终点（默认 = 最后一条消息）。
   const latestClock = latest === undefined ? null : formatClock(latest.time);

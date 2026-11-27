@@ -45,7 +45,8 @@ test('the claimed draft reaches the member and rebuilds nothing', async () => {
         lead.agent,
         'caller 必须是 ctx.agents.get(sessionId) 拿到的那个 live Agent（运行时按引用比对）',
       )
-      assert.equal(dispatch.target, '架构师')
+// 0.2.2：名字先由 resolveName 解析成 SessionId，再走 subagent inbox 投递。
+      assert.equal(dispatch.targetId, 'm1')
       assert.deepEqual(dispatch.content, [{ type: 'text', text: '把 §5.45 写完' }])
       assert.ok(dispatch.signal !== undefined, 'signal 必填：投递内部会解引用它')
 

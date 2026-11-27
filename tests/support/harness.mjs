@@ -7,7 +7,6 @@ import path from 'node:path'
 import { createContext, runInContext } from 'node:vm'
 
 import { apply } from '../../lib/index.js'
-import { TEAM_BUNDLE } from '../../lib/deployment.js'
 import { DEFAULT_NOTES, NOTE_KEYS } from '../../lib/notes.js'
 import { NOTICE_MAX_PER_SESSION, NOTICE_SOURCE, idleMembers } from '../../lib/team-watch.js'
 import { memberNameForRole, roleForMemberName } from '../../lib/roles.js'
@@ -88,32 +87,95 @@ function createHarness(options = {}) {
 
   /** @type {{ label: string, dispose: unknown }[]} */
   const effects = []
-/** 名册块注入的两个 Agent Teams 面：只有开口要的测试才拿到；没有运行时的 profile 必须让这个 ctx.inject 一直挂着，跟真 Cordis 一样。 */
+/** 名册块注入的两套面：dsh 0.2.2 的团队 = 任务板（agentTeams）+ 成员树与投递（subagents）。
+ * 只有开口要的测试才拿到；没有运行时的 profile 必须让这个 ctx.inject 一直挂着，跟真 Cordis 一样。 */
   const liveAgents = []
-  const teamState = { rows: [], roles: new Map(), failure: null, tasks: [], sent: [] }
+  const teamState = { rows: [], roles: new Map(), failure: null, tasks: [], sent: [], calls: [], lead: undefined, leadId: undefined }
+/** 任务板 + 按会话开关。0.2.2 里成员不再是 team 自己管的：`isEnabled` 只回答根会话开没开。 */
   const agentTeams = {
-    tryMembership: (agent) => teamState.roles.get(agent),
-    listMembers: () => {
+    isEnabled: (agent) => {
       if (teamState.failure !== null) throw new Error(teamState.failure)
-      return teamState.rows
+      const membership = agent === null || agent === undefined ? undefined : teamState.roles.get(agent)
+      return membership !== undefined && membership.role === 'lead'
     },
-    listTasks: async () => {
+    setEnabled: async (agent, enabled) => {
+      if (teamState.failure !== null) throw new Error(teamState.failure)
+      teamState.calls.push({ id: agent?.sessionId, enabled })
+      if (enabled) teamState.roles.set(agent, { role: 'lead', name: 'lead' })
+      else teamState.roles.delete(agent)
+    },
+    listTasks: () => {
       if (teamState.failure !== null) throw new Error(teamState.failure)
       return teamState.tasks
     },
-/** 派发面：sendMessage(caller, request) 用活的 Agent 当调用者凭据，所以这里记下到底把谁交了出去。 */
-    sendMessage: async (caller, request) => {
+  }
+/** 成员树：`rows` 仍是成员表（测试照旧往里塞行），名字/根/投递都从它和 `roles` 派生。 */
+  const subagents = {
+    rootOf: (agent) => {
+      const id = String(agent?.sessionId ?? agent?.id ?? '')
+      const membership = teamState.roles.get(agent)
+      if (membership?.role === 'lead') return agent
+// 成员（哪怕还没进 rows）也属于 teamState.lead 那棵树。
+      if (membership?.role === 'teammate' && teamState.lead !== undefined) return teamState.lead
+      if (teamState.lead !== undefined) {
+        const inside = agent === teamState.lead || teamState.rows.some((row) => String(row.id) === id)
+        if (inside) return teamState.lead
+      }
+      return agent
+    },
+    namesOf: (agent) => {
+      if (teamState.failure !== null) throw new Error(teamState.failure)
+      const id = String(agent?.sessionId ?? agent?.id ?? '')
+      const row = teamState.rows.find((entry) => String(entry.id) === id)
+      if (row !== undefined && typeof row.name === 'string' && row.name.length > 0) return { self: row.name }
+      const membership = teamState.roles.get(agent)
+      const name = membership === undefined ? undefined : membership.name
+      return { self: typeof name === 'string' && name.length > 0 ? name : id }
+    },
+    listDescendants: async () => {
+      if (teamState.failure !== null) throw new Error(teamState.failure)
+      return teamState.rows.map((row) => ({ kind: 'child', mode: 'continuable', ...row }))
+    },
+/** 名字换 SessionId：先认成员名，再原样当 id（与运行时同一降级规则）。 */
+    resolveName: async (caller, name) => {
+      if (teamState.failure !== null) throw new Error(teamState.failure)
+      for (const [agent, membership] of teamState.roles) {
+        if (membership?.name === name) return String(agent?.sessionId ?? name)
+      }
+      const row = teamState.rows.find((entry) => entry?.name === name)
+      return row === undefined ? String(name) : String(row.id)
+    },
+/** 派发：sendMessage(sender, targetId, content, options) 记下把谁交了出去。 */
+    sendMessage: async (sender, targetId, content, options) => {
       if (teamState.failure !== null) throw new Error(teamState.failure)
       const receipt = { id: `team-message-${teamState.sent.length + 1}` }
       teamState.sent.push({
-        caller,
-        target: request?.target,
-        content: request?.content,
-        signal: request?.signal,
+        caller: sender,
+        targetId,
+        content,
+        signal: options?.signal,
         receipt,
       })
-      return receipt
+      return receipt.id
     },
+  }
+  /** `rows` 里的成员 → 伪 live agent。同一 id 复用同一个对象（身份比较靠它），
+   * 但状态与模型每次按当前行刷新：测试会原地改 rows。 */
+  const rowAgents = new Map()
+  const agentForRow = (row) => {
+    const id = String(row.id)
+    let cached = rowAgents.get(id)
+    if (cached === undefined) {
+      cached = { id, sessionId: id, session: { id, header: {} } }
+      rowAgents.set(id, cached)
+    }
+    // 成员关系只认会话头：`parentSession` 指向 Lead（leadId 由 rosterUp 设）。
+    const leadId = teamState.leadId === undefined ? '' : String(teamState.leadId)
+    cached.session.header.parentSession = id === leadId || leadId === '' ? undefined : leadId
+    cached.status = row.status === 'running' ? 'running' : 'idle'
+    if (typeof row.model === 'string') cached.model = row.model
+    else delete cached.model
+    return cached
   }
 /** 创建窗口：create/resume 是唯一接受 setup 的入口，所以假对象要可调用，并按 dsh 的做法先建 child 再 await setup。它的存在也很重要——两个方法都没有的运行时会逼插件走 announce 兜底。 */
   const creation = []
@@ -123,8 +185,8 @@ function createHarness(options = {}) {
     return params?.child
   }
   const agents = {
-    list: () => [...liveAgents],
-    get: (id) => liveAgents.find((agent) => agent.sessionId === id),
+    list: () => [...liveAgents, ...teamState.rows.map(agentForRow)],
+    get: (id) => liveAgents.find((agent) => String(agent.sessionId ?? agent.id ?? agent.session?.id ?? '') === String(id)),
     create: enterCreation('create'),
     resume: enterCreation('resume'),
   }
@@ -141,6 +203,7 @@ function createHarness(options = {}) {
   if (options.pluginManager !== undefined) services.pluginManager = options.pluginManager
   if (options.agentTeams === true) {
     services.agentTeams = agentTeams
+    services.subagents = subagents
     services.agents = agents
   }
 // 只有 agents：创建窗口照样装上，但没有 Agent Teams 就没有成员名册，label 是唯一剩下的键。
@@ -198,7 +261,7 @@ function createHarness(options = {}) {
     return ctx
   }
 
-  return { ctx: makeCtx(), routes, registered, effects, log, agentPresets, selected, emit, registryState, selectFailure, pending, agentTeams, agents, agentsOriginal, creation, composedState, liveAgents, teamState }
+  return { ctx: makeCtx(), routes, registered, effects, log, agentPresets, selected, emit, registryState, selectFailure, pending, agentTeams, subagents, agents, agentsOriginal, creation, composedState, liveAgents, teamState }
 }
 
 /** 让插件启动时的 fire-and-forget promise 跑完：它最后一行会记「角色已就绪」或「初始化失败」。等固定轮数不可靠——收养迁移角色会在首次注册前做真文件 I/O。 */

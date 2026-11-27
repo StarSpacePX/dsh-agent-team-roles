@@ -96,14 +96,6 @@ All reference pages live in [`docs/`](docs/README.md) (Chinese); its index lists
 will actually need: [配置项](docs/配置项.md) (configuration), [启用与成员绑定](docs/启用与成员绑定.md)
 (team switch and member binding), [日志](docs/日志.md) (logging).
 
-## Limits
-
-- **A failed member creation keeps its name forever.** That is a dsh limitation; the plugin cannot
-  fix it. Create one member at a time, and do not retry with a renamed member after a failure.
-- **The "Chat" tab is read-only.** To send something, use `@member` or a tool.
-- **Changes to stored config need a dsh restart**; interface changes only need a page refresh.
-- The settings panel only flips switches — there is no per-row config editor. Hover a row name to
-  see that row's config.
 
 ## Development
 

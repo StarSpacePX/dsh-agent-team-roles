@@ -1,3 +1,10 @@
+/** 0.2.2：团队按会话开。夹具里把这个会话标成「开了团队的根」，名册与派发才认它。 */
+function markLead(harness, agent) {
+  harness.liveAgents.push(agent)
+  harness.teamState.lead = agent
+  harness.teamState.roles.set(agent, { role: 'lead', name: 'lead' })
+  return agent
+}
 /** 群聊日志（空态窗口边界 / 客户端读账本）。
  * 账本纯函数的单测跟宿主一起在 relay 测试里；这里放需要假 Session 的那几条。 */
 import { test } from 'node:test'
@@ -40,10 +47,15 @@ test('an empty team tab walks the log backwards instead of blaming the runtime',
   assert.match(source, /这个窗口里没有群聊记录。/)
   assert.match(source, /已经往前翻了 \$\{scan\.rounds\} 段/)
   assert.match(source, /往前翻日志找找（再翻 8 段）/)
-  assert.match(source, /如果它还没开，去「设置 → 插件」里打开/)
-  assert.ok(source.indexOf('如果它还没开') > 0)
-// 视图接上了「同团队其它会话」的订阅口（一条转达消息只落在收件人的会话里）。
-  assert.match(source, /withPeers: \(ids, selfId\) => \{/)
+  assert.match(source, /如果这个会话还没开，去「角色」页最上面的「启用当前会话 teams」打开它/)
+  assert.ok(source.indexOf('如果这个会话还没开') > 0)
+// 群聊页只消费宿主推送：一条 SSE 通道，页面不再自己订阅会话 eventSource。
+  assert.match(source, /const TEAM_EVENTS_URL = '\/api\/dsh-agent-team-roles\/events'/)
+  assert.match(source, /function useTeamStream\(sessionId, teamId\)/)
+  assert.match(source, /source\.addEventListener\('snapshot'/)
+  assert.match(source, /source\.addEventListener\('rows'/)
+  assert.ok(!source.includes('withPeers'), '页面不再订阅同团队其它会话的 eventSource')
+  assert.ok(!source.includes('useRelayWindows'), '不再有多窗口订阅')
 })
 
 //#endregion
@@ -53,21 +65,22 @@ test('an empty team tab walks the log backwards instead of blaming the runtime',
 test('the chat tab reads the host ledger and folds relayed windows', async () => {
   const source = await readFile(new URL('../../lib/client.js', import.meta.url), 'utf8')
 
-// 账本端点，打开页面读一次；实时靠各会话的 eventSource，不再轮询。
+// 账本端点保留：没有 SSE 的宿主退回读一次账本；有 SSE 时首帧就是同一份快照。
   assert.match(source, /const TEAM_LOG_URL = '\/api\/dsh-agent-team-roles\/team-log'/)
-  assert.match(source, /function useTeamProjection\(sessionId\)/)
+  assert.match(source, /function useTeamStream\(sessionId, teamId\)/)
   assert.ok(!source.includes('TEAM_LOG_POLL_MS'), '不再有轮询间隔')
 
-// 一条转达消息只落在收件人的会话里：这一页要订阅「本会话 + 同团队其它会话」的窗口，
-// 把历史与实时按消息 id 合并，按 time 排序（不同会话的 seq 不可比）。
-  assert.match(source, /function foldRelayMessages\(sources\)/)
-  assert.match(source, /props\.withPeers\(pageIds, props\.sessionId\)/)
-  assert.match(source, /const live = foldRelayMessages\(\[\{ receiverId: props\.sessionId, window \}, \.\.\.partnerWindows\]\)/)
+// 历史来自快照帧、实时来自增量帧，都按 message.id 去重后按 time 排序。
+  assert.match(source, /source\.addEventListener\('snapshot'/)
+  assert.match(source, /source\.addEventListener\('rows'/)
+  assert.match(source, /for \(const row of rows\) if \(row\?\.message\?\.id !== undefined\)/)
   assert.match(source, /sort\(\(left, right\) => \(left\.time \?\? 0\) - \(right\.time \?\? 0\)\)/)
+  assert.ok(!source.includes('foldRelayMessages'), '客户端不再自己折会话事件')
+  assert.ok(!source.includes('partnerWindows'), '页面不再合并伙伴会话窗口')
 
 // 老 UI 一行没动：folded 指向同一份页数据，hasMore 恒 false，「往前翻」分支自然不再触发。
-  assert.match(source, /const folded = page;/)
-  assert.match(source, /messages, hasMore: false/)
+  assert.match(source, /const folded = page === null/)
+  assert.match(source, /hasMore: false/)
   assert.match(source, /const truncated = canPage === true && folded\.hasMore === true/)
 
 // 宿主侧不再折会话事件。
@@ -87,9 +100,17 @@ test('the team log route reads the whole ledger, not the client window', async (
       withHome(dir, async () => {
 // 账本：一个团队一个文件，文件名就是 Lead 的会话 id，消息落在磁盘上，跟浏览器窗口无关。
       const lead = fakeLeadSession('lead-1', [teamMemberEvent(0, 'm-1', '架构师')])
-      harness.liveAgents.push(lead)
+      markLead(harness, lead)
 // 名册决定这一页允许出现谁：没有这名成员，消息会被过滤掉。
+// 成员关系与名字都来自会话事实：`header.parentSession` 指 Lead，名字在父会话的 catalog 事件里。
+      harness.teamState.leadId = 'lead-1'
       harness.teamState.rows.push({ id: 'm-1', name: '架构师', role: 'teammate', status: 'active' })
+      lead.session.ownEvents = () => [
+        {
+          type: 'subagent/catalog',
+          data: { childId: 'm-1', name: '架构师', version: 3, mode: 'continuable', label: '架构师' },
+        },
+      ]
       const messagesDir = path.join(dir, 'agent-team-roles', 'messages')
       await mkdir(messagesDir, { recursive: true })
       const rows = [
@@ -132,7 +153,7 @@ test('the route refuses politely: 405 for a POST', async () => {
   await withPlugin(
     async (harness) => {
       const lead = fakeLeadSession('lead-1', [teamMemberEvent(0, 'm-1', '架构师')])
-      harness.liveAgents.push(lead)
+      markLead(harness, lead)
 
       const offline = await call(harness.routes, TEAM_LOG_URL, 'GET', undefined, `${TEAM_LOG_URL}?sessionId=lead-9`)
 // 账本在磁盘上，会话下线照样能读（空账本 200），不再因为运行时里没有它就 409。
@@ -159,8 +180,8 @@ test('the route refuses politely: 405 for a POST', async () => {
   )
 })
 
-test('without the Agent Teams runtime the route says so instead of pretending', async () => {
-// headless profile 根本没有 agents / agentTeams 服务；客户端读到 503，退回自己的事件窗口。
+test('without the agents service the route says so instead of pretending', async () => {
+// headless profile 根本没有 agents 服务 → 账本那段不装，读入口返回 503 并说明原因。
   await withPlugin(
     async (harness) => {
       const response = await call(
@@ -171,7 +192,7 @@ test('without the Agent Teams runtime the route says so instead of pretending', 
         `${TEAM_LOG_URL}?sessionId=lead-1`,
       )
       assert.equal(response.status, 503)
-      assert.match(response.json.error, /Agent Teams 运行时/)
+      assert.match(response.json.error, /群聊账本还没装好/)
     },
     { version: 1, roles: [] },
   )

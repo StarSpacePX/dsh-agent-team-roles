@@ -184,7 +184,8 @@ test('a refused binding is reported and never escapes the creation window', asyn
 
       assert.equal(callerSetupRan, true, "the caller's own setup is never skipped")
       assert.deepEqual(selected, [], 'nothing was committed')
-      const warning = log.find((entry) => entry.level === 'warn')
+      // 没有团队服务时也会有一条「团队接口不齐」的 warn，这里只找绑定失败那条。
+      const warning = log.find((entry) => entry.level === 'warn' && /成员角色绑定失败/.test(entry.message))
       assert.ok(warning, 'the refusal is visible in the log')
       assert.ok(warning.message.includes('session-member'), 'the log names the child that failed')
       assert.ok(warning.message.includes('agent-preset/locked'))

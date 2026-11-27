@@ -32,7 +32,7 @@ const CHROME_CANDIDATES = [
 // 断言 4 要求出现的文案。「中文名，如：架构师」只作为输入框 placeholder 存在；「角色（2）」是全角 ——
 // 比对前统一去空白、全角括号折半角，两种写法都能命中。
 const PANEL_TEXTS = [
-  '启用智能体团队',
+  '启用当前会话 teams',
   '在会话页签里显示「群聊」',
   '中文名，如：架构师',
   '角色 ID',
@@ -216,9 +216,9 @@ try {
   for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(500);
     panel = await pageText();
-    if (panel.includes('启用智能体团队')) break;
+    if (panel.includes('启用当前会话 teams')) break;
   }
-  check(3, '能点进角色面板', panel.includes('启用智能体团队'));
+  check(3, '能点进角色面板', panel.includes('启用当前会话 teams'));
 
   // 断言 4：面板文案逐条出现
   const np = norm(panel);

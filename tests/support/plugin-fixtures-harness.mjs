@@ -1,7 +1,6 @@
 /** 领域夹具：角色定义、假 teammate、假 loader、名册与任务事件……假环境本身在 ../harness.mjs。 */
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { TEAM_BUNDLE } from '../../lib/deployment.js'
 import { SHIPPED_MODE_IDS, shippedPreset } from './shipped-presets.mjs'
 import { createHarness, call } from './harness.mjs'
 import os from 'node:os'
@@ -112,9 +111,11 @@ export function fakeTools(names, restrictCalls = []) {
   }
 }
 
+export const FAKE_BUNDLE_NAME = '@deepseek-ai/dsh-agent-team'
+
 export function fakePluginManager(row = {}) {
   const bundle = {
-    name: TEAM_BUNDLE,
+    name: FAKE_BUNDLE_NAME,
     version: '0.1.7-rc.2',
     description: 'Agent Teams collaboration, tools, and Web UI in one experimental bundle',
     enabled: row.enabled === true,
@@ -137,7 +138,7 @@ export function fakePluginManager(row = {}) {
     },
     async setBundleEnabled(name, enabled) {
       this.calls.push({ name, enabled })
-      if (name !== TEAM_BUNDLE) throw new Error(`unexpected bundle ${name}`)
+      if (name !== FAKE_BUNDLE_NAME) throw new Error(`unexpected bundle ${name}`)
       if (row.error !== undefined) {
         return { changed: false, application: 'failed', stage: 'enable', target: name, enabled, error: row.error }
       }
@@ -209,3 +210,4 @@ export function interpolateLikeDsh(text, variables = {}) {
   }
   return result + text.slice(last)
 }
+

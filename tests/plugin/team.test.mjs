@@ -1,164 +1,124 @@
-/** 团队运行时开关与角色挂载：team bundle、部署组合清单短缓存、角色 JSON 元数据的延迟挂载。 */
+/** 团队开关：dsh 0.2.2 里团队运行时随 dsh-base 自带，开关是**按会话**的一条 team/mode 事件，
+ * 所以面板必须把 sessionId 交给宿主；角色 JSON 的延迟挂载照旧。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, mkdir, writeFile } from 'node:fs/promises'
-import { TEAM_BUNDLE } from '../../lib/deployment.js'
-import { call, withPlugin } from '../support/harness.mjs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fakeChild, REVIEWER, createMember, withHome, definitionOf, fakePluginManager, STATE_URL, COMMAND_URL, REBUILD_WAIT_MS, sleep } from '../support/plugin-fixtures.mjs'
+import { call, withPlugin } from '../support/harness.mjs'
+import { fakeChild, REVIEWER, createMember, withHome, STATE_URL, COMMAND_URL, REBUILD_WAIT_MS, sleep } from '../support/plugin-fixtures.mjs'
 
-test('the panel reads the team runtime from the deployment, not from the role store', async () => {
-  const manager = fakePluginManager({ enabled: false })
+/** 面板所在会话（Lead）的 id：/state 与 set-team 都要带它。 */
+const LEAD = { sessionId: 'session-lead' }
+const STATE_OF_LEAD = `${STATE_URL}?sessionId=session-lead`
+
+test('the panel reads the team mode of its own session', async () => {
   await withPlugin(
-    async ({ routes }) => {
-      const state = await call(routes, STATE_URL)
+    async ({ routes, liveAgents, teamState }) => {
+      teamState.roles.set(LEAD, { role: 'lead', name: 'lead' })
+// 会话不在线：说出来，别画成一个「关」。
+      const offline = await call(routes, STATE_URL, 'GET', undefined, STATE_OF_LEAD)
+      assert.equal(offline.json.team.available, false)
+      assert.match(offline.json.team.reason, /不在线/)
+
+      liveAgents.push(LEAD)
+      const state = await call(routes, STATE_URL, 'GET', undefined, STATE_OF_LEAD)
       assert.equal(state.status, 200)
-      assert.equal(state.json.team.bundle, TEAM_BUNDLE)
       assert.equal(state.json.team.available, true)
-      assert.equal(state.json.team.enabled, false)
       assert.equal(state.json.team.installed, true)
-      assert.equal(state.json.team.version, '0.1.7-rc.2')
-      assert.equal(state.json.team.readOnlyReason, null)
-      // 团队没开，成员绑定也就没开 —— 两个值一起上报，但不是一个值。
-      assert.equal(state.json.bindMembers, false)
+      assert.equal(state.json.team.removable, false)
+      // 这个会话已经开了团队模式 —— 开关按会话读，不是按部署读。
+      assert.equal(state.json.team.enabled, true)
     },
     { version: 1, roles: [] },
     undefined,
-    { pluginManager: manager },
+    { agentTeams: true },
   )
 })
 
-test('set-team selects the team bundle and keeps member binding in step', async () => {
-  const manager = fakePluginManager({ enabled: false, application: 'restart-required' })
+test('set-team flips the Session team mode and keeps member binding in step', async () => {
   await withPlugin(
-    async ({ routes }, dir) => {
-      const on = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true })
+    async ({ routes, liveAgents, teamState }, dir) => {
+      liveAgents.push(LEAD)
+      const on = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true, sessionId: 'session-lead' })
       assert.equal(on.status, 200)
       assert.equal(on.json.result.changed, true)
-      assert.equal(on.json.result.application, 'restart-required')
-      assert.equal(on.json.result.applicationLabel, '已保存，重启 dsh 后生效')
+      assert.equal(on.json.result.application, 'applied')
+      assert.equal(on.json.result.applicationLabel, '已生效')
       assert.equal(on.json.state.team.enabled, true)
       assert.equal(on.json.state.bindMembers, true)
-      assert.deepEqual(manager.calls, [{ name: TEAM_BUNDLE, enabled: true }])
+      assert.deepEqual(teamState.calls, [{ id: 'session-lead', enabled: true }])
 
 // 成员绑定开关是文档设置，刷新后仍在——运行时就位后正是它让角色可达。
       const document = JSON.parse(await readFile(path.join(dir, 'roles.json'), 'utf8'))
       assert.equal(document.settings.bindMembers, true)
 
-      const off = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: false })
+      const off = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: false, sessionId: 'session-lead' })
       assert.equal(off.status, 200)
       assert.equal(off.json.state.team.enabled, false)
       assert.equal(off.json.state.bindMembers, false)
-      assert.deepEqual(manager.calls, [
-        { name: TEAM_BUNDLE, enabled: true },
-        { name: TEAM_BUNDLE, enabled: false },
+      assert.deepEqual(teamState.calls, [
+        { id: 'session-lead', enabled: true },
+        { id: 'session-lead', enabled: false },
       ])
 
-      const bad = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: 'yes' })
+      const bad = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: 'yes', sessionId: 'session-lead' })
       assert.equal(bad.status, 400)
       assert.match(bad.json.error, /set-team 需要 enabled 布尔值/)
     },
     { version: 1, roles: [] },
     undefined,
-    { pluginManager: manager },
+    { agentTeams: true },
   )
 })
 
-test('a profile whose manager refuses the bundle says why instead of looking off', async () => {
-  const locked = fakePluginManager({ enabled: false, readOnlyReason: 'bundle-in-use' })
+test('a toggle without a session id says which field is missing', async () => {
   await withPlugin(
-    async ({ routes }) => {
-      const state = await call(routes, STATE_URL)
-      assert.equal(state.json.team.available, true)
-      assert.equal(state.json.team.enabled, false)
-      assert.equal(state.json.team.readOnlyReason, 'bundle-in-use')
-
+    async ({ routes, liveAgents }) => {
+      liveAgents.push(LEAD)
       const refused = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true })
       assert.equal(refused.status, 400)
-      assert.match(refused.json.error, /profile 组合不可改：bundle-in-use/)
-      assert.deepEqual(locked.calls, [], 'a refused toggle never reaches the manager')
+      assert.match(refused.json.error, /sessionId/)
     },
     { version: 1, roles: [] },
     undefined,
-    { pluginManager: locked },
+    { agentTeams: true },
   )
+})
 
-// 报告失败的 manager 会把这个失败留在回包里。
-  const failing = fakePluginManager({ enabled: false, error: { code: 'operation-error', diagnostic: 'pnpm 拒绝' } })
+test('an offline session cannot be toggled and the panel says why', async () => {
   await withPlugin(
     async ({ routes }) => {
-      const failed = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true })
-      assert.equal(failed.status, 200)
-      assert.equal(failed.json.result.application, 'failed')
-      assert.equal(failed.json.result.error, 'pnpm 拒绝')
+      const state = await call(routes, STATE_URL, 'GET', undefined, STATE_OF_LEAD)
+      assert.equal(state.json.team.available, false)
+      assert.match(state.json.team.reason, /不在线/)
+
+      const refused = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true, sessionId: 'session-lead' })
+      assert.equal(refused.status, 400)
+      assert.match(refused.json.error, /不在线/)
     },
     { version: 1, roles: [] },
     undefined,
-    { pluginManager: failing },
+    { agentTeams: true },
   )
 })
 
-test('without a plugin manager the switch explains itself and refuses the click', async () => {
-  await withPlugin(async ({ routes }) => {
-    const state = await call(routes, STATE_URL)
-    assert.equal(state.json.team.available, false)
-    assert.equal(state.json.team.bundle, TEAM_BUNDLE)
-    assert.match(state.json.team.reason, /pluginManager/)
-
-    const refused = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true })
-    assert.equal(refused.status, 400)
-    assert.match(refused.json.error, /pluginManager/)
-  })
-})
-
-//#region 部署组合清单的短缓存
-
-test('consecutive state reads ask the deployment for its bundles once', async () => {
-  const manager = fakePluginManager({ enabled: true })
+test('without a team runtime the switch explains itself and refuses the click', async () => {
   await withPlugin(
-    async ({ routes }) => {
-      const first = await call(routes, STATE_URL)
-      assert.equal(first.json.team.enabled, true)
-      const asked = manager.listCalls
-      assert.equal(asked, 1, '一次读状态只问一次部署组合清单')
+    async ({ routes, liveAgents }) => {
+      liveAgents.push(LEAD)
+      const state = await call(routes, STATE_URL, 'GET', undefined, STATE_OF_LEAD)
+      assert.equal(state.json.team.available, false)
+      assert.match(state.json.team.reason, /team 运行时/)
 
-      const second = await call(routes, STATE_URL)
-      assert.equal(second.json.team.enabled, true)
-      assert.equal(manager.listCalls, asked, '3 秒内的第二次读状态不再问部署（§5.54 缓存）')
+      const refused = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true, sessionId: 'session-lead' })
+      assert.equal(refused.status, 400)
+      assert.match(refused.json.error, /team 运行时/)
     },
     { version: 1, roles: [] },
     undefined,
-    { pluginManager: manager },
+    { agents: true },
   )
 })
-
-test('toggling the team patches the cached roster instead of re-reading it', async () => {
-  const manager = fakePluginManager({ enabled: false, application: 'restart-required' })
-  await withPlugin(
-    async ({ routes }) => {
-      const before = await call(routes, STATE_URL)
-      assert.equal(before.json.team.enabled, false)
-      const asked = manager.listCalls
-
-      const on = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: true })
-      assert.equal(on.status, 200)
-// 回包里就是新值：toggle 自己改了缓存里那一位，否则面板会把自己刚做的改动读成旧值。
-      assert.equal(on.json.state.team.enabled, true)
-      assert.equal(manager.listCalls, asked, '翻开关不再重读那份 1.2 秒的组合清单（§5.54）')
-
-      // 「重载」才是明确要求重读的动作：那一次真的问一遍部署。
-      const reload = await call(routes, COMMAND_URL, 'POST', { action: 'reload' })
-      assert.equal(reload.status, 200)
-      assert.equal(reload.json.state.team.enabled, true)
-      assert.ok(manager.listCalls > asked, '「重载」之后必须重新问一次部署')
-    },
-    { version: 1, roles: [] },
-    undefined,
-    { pluginManager: manager },
-  )
-})
-
-//#endregion
 
 //#region 角色 JSON 是元数据：写配置只落盘，角色 preset 用到才构建
 

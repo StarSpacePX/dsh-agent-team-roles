@@ -357,19 +357,19 @@ test('C6: 打开群聊时把宿主滚动容器拉回顶部，滚不动的容器�
   }
 })
 
-test('C7: 账本里的历史与实时窗口里的新消息按 id 合并，不重复', async () => {
+test('C7: 没有推送通道时退回读账本，历史照常渲染且不重复', async () => {
   const projection = projectionOf({
-    messages: [messageOf('m1', 'lead-1', 'lead', 'devtest', '开发测试', '历史里的', 1)],
+    messages: [
+      messageOf('m1', 'lead-1', 'lead', 'devtest', '开发测试', '历史里的', 1),
+      messageOf('m1', 'lead-1', 'lead', 'devtest', '开发测试', '历史里的', 1),
+    ],
   })
-  // 实时那一半：宿主机刚追加进本会话窗口的一条转达消息。
-  const entries = [relayEvent(1, 'devtest', 'lead-1', '刚推过来的')]
-  const panel = await mountPanel({ teamLogReply: () => projection, chat: { getWindow: () => windowOf(entries) } })
+  const panel = await mountPanel({ teamLogReply: () => projection })
   try {
     await panel.mountChat()
     await settleAsync(panel)
     const text = panel.text()
     assert.ok(text.includes('历史里的'), `账本里的历史没显示：${text}`)
-    assert.ok(text.includes('刚推过来的'), `实时窗口里的新消息没显示：${text}`)
     assert.equal(occurrences(text, '历史里的'), 1, `同一条消息出现了两次：${text}`)
     assert.ok(!text.includes('Team message from devtest:'), `转达抬头没剥掉：${text}`)
   } finally {

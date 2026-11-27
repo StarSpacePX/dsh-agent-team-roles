@@ -10,6 +10,8 @@ const ARBITER_STATE_URL = '/dsh-arbiter/state';
  * 早前干过活的团队在本地看不见；宿主持有整份账本，订好放在这里。页面打开时读一次，
  * 实时靠各会话的 eventSource 推送，不再轮询。 */
 const TEAM_LOG_URL = '/api/dsh-agent-team-roles/team-log';
+/** 群聊页唯一的数据通道：SSE，连上给快照、之后推增量。页面不再订阅会话 eventSource。 */
+const TEAM_EVENTS_URL = '/api/dsh-agent-team-roles/events';
 /** 一串开关点击攒多久再合成一条 set-switches：够合并连点五行，短到没人察觉（点下去时勾选框已经动了）。 */
 const SWITCH_BURST_MS = 120;
 /** 技能块用同一个 120ms 窗口：技能也是「一次手势 = 一条请求」，共用同一节奏。 */
@@ -22,8 +24,9 @@ const ERROR_TTL_MS = 8000;
  * 抽成函数是因为同步 effect 与「用户是否改过 id」那处判断必须用同一条规则。 */
 const nakedMemberName = (id, prefix) => (id.startsWith(prefix) ? id.slice(prefix.length) : id);
 /** 单个请求最多等多久。没有超时，一条半死的连接（socket 不回包）会让面板永远停在「正在读取角色…」。
- * 开关智能体团队要宿主写 profile 并激活组合包，几十秒才回包，按 15 秒掐断只会抛 abort。 */
-const REQUEST_TIMEOUT_MS = 180000;
+ * dsh 0.2.2 起团队开关只写一条 `team/mode` 事件，不再是「写 profile + 激活组合包」那种几十秒的操作，
+ * 所以这里回到 15 秒：超过就是宿主卡了，宁可报错让用户重试，也不要整块面板 busy 三分钟。 */
+const REQUEST_TIMEOUT_MS = 15000;
 /** 幂等请求（GET/HEAD）的总尝试次数：3 = 首试 + 2 次重试。
  * 只有网络错误与 5xx 可重试；4xx 是服务端明确拒绝，非幂等的 POST 更不能替用户重放变更。 */
 const GET_ATTEMPTS = 3;
@@ -43,4 +46,4 @@ const CATEGORY_LABEL = {
   other: '其它',
 };
 
-export { STATE_URL, COMMAND_URL, ARBITER_STATE_URL, TEAM_LOG_URL, SWITCH_BURST_MS, SKILL_BURST_MS, ERROR_TTL_MS, nakedMemberName, REQUEST_TIMEOUT_MS, GET_ATTEMPTS, RETRY_BACKOFF_MS, CATEGORY_ORDER, CATEGORY_LABEL };
+export { STATE_URL, COMMAND_URL, ARBITER_STATE_URL, TEAM_LOG_URL, TEAM_EVENTS_URL, SWITCH_BURST_MS, SKILL_BURST_MS, ERROR_TTL_MS, nakedMemberName, REQUEST_TIMEOUT_MS, GET_ATTEMPTS, RETRY_BACKOFF_MS, CATEGORY_ORDER, CATEGORY_LABEL };

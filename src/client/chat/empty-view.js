@@ -41,10 +41,9 @@ function TeamChatEmpty({ p }) {
         : h(
             'div',
             { style: { marginTop: 8, opacity: 0.85 } },
-            '群聊消息来自 dsh 自带的「智能体团队」运行时——它随 dsh 安装提供。' +
-              '如果它还没开，去「设置 → 插件」里打开「智能体团队」（等价命令：' +
-              'dsh plugin --profile web add @deepseek-ai/dsh-experimental-agent-team-profile），' +
-              '重启 dsh 后让 Lead 用 spawn_teammate 创建成员并互发消息。',
+            '群聊消息来自 dsh 自带的「当前会话 teams」运行时——它随 dsh 安装提供，不用装组合包。' +
+              '如果这个会话还没开，去「角色」页最上面的「启用当前会话 teams」打开它（即时生效），' +
+              '再让 Lead 用 spawn_teammate 创建成员并互发消息。',
           ),
       truncated
         ? h(

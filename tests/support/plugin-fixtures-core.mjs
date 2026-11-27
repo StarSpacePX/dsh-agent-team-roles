@@ -1,7 +1,6 @@
 /** 领域夹具：角色定义、假 teammate、假 loader、名册与任务事件……假环境本身在 ../harness.mjs。 */
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { TEAM_BUNDLE } from '../../lib/deployment.js'
 import { createHarness, call } from './harness.mjs'
 import os from 'node:os'
 import path from 'node:path'

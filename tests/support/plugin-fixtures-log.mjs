@@ -1,7 +1,6 @@
 /** 领域夹具：角色定义、假 teammate、假 loader、名册与任务事件……假环境本身在 ../harness.mjs。 */
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { TEAM_BUNDLE } from '../../lib/deployment.js'
 import { createHarness, call } from './harness.mjs'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,6 +15,10 @@ export function fakeAgent() {
   const listeners = new Map()
   const notices = []
   const agent = {
+// 真 Agent 上 id 就是会话 id；夹具跟着给，名册与归属判定都靠它。
+    id: 'session-fake',
+// 真实 Agent 有运行状态（idle/running）；名册与「Lead 正在跑就别叫醒」都靠它。
+    status: 'running',
 // 名册互斥只看 cwd：假 agent 默认是普通目录会话；要监察员工作区的会话时改 agent.session.header.cwd。
     session: { id: 'session-fake', header: { cwd: path.join(os.homedir(), 'Desktop', 'dsh'), agentPreset: 'user' } },
     ctx: {
@@ -69,10 +72,45 @@ export function fakeAgent() {
 
 /** Put one agent on the fake roster with the given role, and set the roster rows. */
 
+/** Put one agent on the fake roster with the given role, and set the roster rows. */
 export function rosterUp(harness, role, rows) {
   const fake = fakeAgent()
-  harness.liveAgents.push(fake.agent)
-  harness.teamState.roles.set(fake.agent, { role, name: role === 'lead' ? 'lead' : '架构师' })
+  // Lead 必须是 live agent（`agents.get` 要找它）；成员由 rows 代表，不再多占一个身份。
+  if (role === 'lead') harness.liveAgents.push(fake.agent)
+// 0.2.2：团队按会话开，成员属于某个根的树。夹具里没有真树，所以 Lead 自己当根，
+// 成员挂到 rows 里那条 lead 行上（测试数据不用改，只在这里补树）。
+  if (role === 'lead') {
+    const leadRow = Array.isArray(rows) ? rows.find((row) => row?.role === 'lead') : undefined
+    if (leadRow !== undefined) {
+      // 行里那条 lead 就是这根树，id 对齐后名册不会再把它当成一个成员。
+      fake.agent.id = String(leadRow.id)
+      fake.agent.session.id = String(leadRow.id)
+      // 运行状态跟着行：名册与「Lead 正在跑就别叫醒」都读 agent.status。
+      fake.agent.status = leadRow.status === 'running' ? 'running' : 'idle'
+    }
+    harness.teamState.lead = fake.agent
+    harness.teamState.leadId = String(fake.agent.id)
+// 成员名在父会话的 subagent/catalog 事件里：给假 Lead 的会话补一份，名册才取得到名字。
+    fake.agent.session.ownEvents = () =>
+      (Array.isArray(harness.teamState.rows) ? harness.teamState.rows : [])
+        .filter((row) => row?.role !== 'lead')
+        .map((row) => ({
+          type: 'subagent/catalog',
+          data: { childId: String(row.id), name: row.name, version: 3, mode: 'continuable', label: row.name },
+        }))
+    harness.teamState.roles.set(fake.agent, { role, name: 'lead' })
+  } else {
+    const leadRow = Array.isArray(rows) ? rows.find((row) => row?.role === 'lead') : undefined
+    const lead =
+      leadRow === undefined
+        ? fake.agent
+        : { id: String(leadRow.id), sessionId: String(leadRow.id), status: 'running' }
+    harness.teamState.lead = lead
+    harness.teamState.leadId = String(lead.id)
+    harness.teamState.roles.set(lead, { role: 'lead', name: 'lead' })
+    fake.agent.session.header.parentSession = String(lead.id)
+    harness.teamState.roles.set(fake.agent, { role, name: '架构师' })
+  }
   if (rows !== undefined) harness.teamState.rows = rows
   return fake
 }

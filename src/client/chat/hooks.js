@@ -1,40 +1,10 @@
 // 客户端真源码（lib/client.js 是构建产物，勿手改）。
 // 群聊 tab：投影与事件窗口 hook。
 
-import { TEAM_LOG_URL } from './../constants.js';
+import { TEAM_EVENTS_URL, TEAM_LOG_URL } from './../constants.js';
 import { React } from './../react.js';
 import { blockText } from './fold.js';
 
-function useTeamProjection(sessionId) {
-  const [projection, setProjection] = React.useState(null);
-  React.useEffect(() => {
-    let alive = true;
-    setProjection(null);
-    const run = async () => {
-      if (typeof sessionId !== 'string' || sessionId.length === 0) return;
-      let next = null;
-      try {
-        const response = await fetch(
-          `${TEAM_LOG_URL}?sessionId=${encodeURIComponent(sessionId)}`,
-          { headers: { accept: 'application/json' } },
-        );
-        if (response.ok) {
-          const payload = await response.json();
-// 没有 messages 的载荷不是投影：忽略，而不是把半个形状并进视图。
-          if (payload !== null && typeof payload === 'object' && Array.isArray(payload.messages)) next = payload;
-        }
-      } catch (error) {
-        next = null;
-      }
-      if (alive === true && next !== null) setProjection(next);
-    };
-    void run();
-    return () => {
-      alive = false;
-    };
-  }, [sessionId]);
-  return projection;
-}
 
 /** 依赖时间线用的消息正文单行预览。 */
 function shortText(content, max) {
@@ -74,47 +44,78 @@ function foldPairs(messages, nameById) {
 }
 //--- foldPairs:end ---
 
-/** 订阅一个可观察的事件窗口源。 */
-function useEventWindow(subscribe, getWindow) {
-  const [window, setWindow] = React.useState(() => getWindow());
-  React.useEffect(() => {
-    setWindow(getWindow());
-    return subscribe(() => setWindow(getWindow()));
-  }, [subscribe, getWindow]);
-  return window;
-}
-
-/** 订阅同团队的其它会话。一条转达消息只落在**收件人**的会话里，所以这一页要同时
- * 看「本会话 + 同团队的其它会话」——Lead→成员在成员的日志里，成员→Lead 在 Lead 的
- * 日志里，只看本会话会漏掉一半。
+/** 群聊页只消费宿主推送：连上先收一帧快照，之后收追加的行，按 `message.id` 去重合并。
+ * 页面自己不再订阅任何会话的 eventSource。
  *
- * @param {{ id: string, source: object }[]} partners 宿主页给的表（已排掉本会话）
- * @param {string} key partners 的稳定指纹：id 集合不变就不重订阅
- * @returns {{ receiverId: string, window: object }[]} */
-function useRelayWindows(partners, key) {
-  const snapshot = React.useCallback(
-    () =>
-      partners.map((partner) => ({
-        receiverId: partner.id,
-        window: partner.source.getSnapshot(),
-      })),
-    [partners],
-  );
-  const [windows, setWindows] = React.useState(() => snapshot());
+ * @param {string} sessionId 本会话 id
+ * @param {string} [teamId] 本会话所属团队的 Lead id（页面已经知道，宿主不用再扫账本反推）
+ * @returns {object | null} `{ teamId, members, tasks, messages }`；还没连上时 null
+ */
+function useTeamStream(sessionId, teamId) {
+  const [page, setPage] = React.useState(null);
   React.useEffect(() => {
-    const sync = () => setWindows(snapshot());
-    sync();
-    const offs = [];
-    for (const partner of partners) {
-      if (partner !== null && typeof partner === 'object' && typeof partner.source?.subscribe === 'function') {
-        offs.push(partner.source.subscribe(sync));
-      }
+    setPage(null);
+    if (typeof sessionId !== 'string' || sessionId.length === 0) return undefined;
+    const query = `sessionId=${encodeURIComponent(sessionId)}${typeof teamId === 'string' && teamId.length > 0 ? `&teamId=${encodeURIComponent(teamId)}` : ''}`;
+    if (typeof EventSource !== 'function') {
+// 没有 SSE 的宿主（老浏览器、测试环境）退回读一次账本：至少历史还在，只是没有实时增量。
+      let alive = true;
+      fetch(`${TEAM_LOG_URL}?${query}`, { headers: { accept: 'application/json' } })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload) => {
+          if (!alive || payload === null || typeof payload !== 'object' || !Array.isArray(payload.messages)) return;
+// 账本可能因为重放出现重复行（宿主读的时候也按 id 去重过，这里再兜一次）。
+          const byId = new Map();
+          for (const row of payload.messages) if (row?.message?.id !== undefined) byId.set(row.message.id, row);
+          const messages = [...byId.values()].sort((left, right) => (left.time ?? 0) - (right.time ?? 0));
+          setPage({ ...payload, messages });
+        })
+        .catch(() => {
+// 读不到就当没有记录，页面显示空态。
+        });
+      return () => {
+        alive = false;
+      };
     }
-    return () => {
-      for (const off of offs) if (typeof off === 'function') off();
+    const source = new EventSource(`${TEAM_EVENTS_URL}?${query}`);
+    const onSnapshot = (event) => {
+      let next;
+      try {
+        next = JSON.parse(event.data);
+      } catch {
+// 坏帧丢掉，等宿主重发快照（重连时会再发一次）。
+        return;
+      }
+      if (next !== null && typeof next === 'object') setPage(next);
     };
-  }, [key]);
-  return windows;
+    const onRows = (event) => {
+      let rows;
+      try {
+        rows = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (Array.isArray(rows) !== true) return;
+      setPage((current) => {
+        if (current === null) return current;
+        const byId = new Map();
+        for (const row of Array.isArray(current.messages) ? current.messages : []) byId.set(row.message.id, row);
+        for (const row of rows) if (row?.message?.id !== undefined) byId.set(row.message.id, row);
+        const messages = [...byId.values()].sort((left, right) => (left.time ?? 0) - (right.time ?? 0));
+        return { ...current, messages };
+      });
+    };
+    source.addEventListener('snapshot', onSnapshot);
+    source.addEventListener('rows', onRows);
+    return () => {
+      try {
+        source.close();
+      } catch {
+// 已经关掉了。
+      }
+    };
+  }, [sessionId, teamId]);
+  return page;
 }
 
-export { useTeamProjection, shortText, foldPairs, useEventWindow, useRelayWindows };
+export { shortText, foldPairs, useTeamStream };

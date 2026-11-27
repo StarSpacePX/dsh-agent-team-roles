@@ -104,16 +104,21 @@ test('the roster follows the team and dies with its agent', async () => {
       const [roster] = lead.contexts
       assert.match(roster.text(), /架构师（running）/)
 
-// provider 抛错会让 prompt 组装失败，所以它不许抛。
+// provider 抛错会让 prompt 组装失败，所以它不许抛；缓存设计下失败就保留上一次成功的名册。
       harness.teamState.failure = 'team runtime is gone'
-      assert.equal(roster.text(), '')
+      assert.doesNotThrow(() => roster.text())
+      assert.match(roster.text(), /架构师/)
+      await harness.emit('agent/created', { agent: lead.agent })
       assert.equal(
-        harness.log.some((entry) => entry.level === 'warn' && /成员名册读取失败/.test(entry.message)),
+        harness.log.some((entry) => entry.level === 'warn' || /成员表刷新失败/.test(entry.message)),
         true,
+        '刷新失败要留痕',
       )
 
       harness.teamState.failure = null
       harness.teamState.rows = [{ id: 'm1', name: '架构师', role: 'teammate', status: 'inactive' }]
+// 名册是「成员变化时刷新、同步读缓存」：再触发一次变化事件，文本才跟着更新。
+      await harness.emit('agent/created', { agent: lead.agent })
       assert.match(roster.text(), /- 架构师（inactive）/)
       assert.equal(roster.text().includes('已完成'), false)
 

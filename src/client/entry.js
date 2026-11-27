@@ -3,13 +3,24 @@
 
 import { TeamChatView } from './chat/view.js';
 import { chatTab } from './entries.js';
-import { command, fetchArbiterWorkspace, fetchState } from './net.js';
+import { command, fetchArbiterWorkspace, fetchState, setStateSession } from './net.js';
 import { TeamRolesSection } from './section/team-roles.js';
 
 const name = 'dsh-agent-team-roles';
 const inject = ['slots', 'sessions'];
 
 function apply(ctx) {
+/** 草稿/页签所在的会话 → 它所属团队的 Lead：会话快照里 subagent.address.parentSessionId，没有就是自己。 */
+  const leadIdOf = (sessionId) => {
+    try {
+      const snapshot = ctx.sessions.binding(sessionId)?.session?.getSnapshot?.();
+      const parent = snapshot?.subagent?.address?.parentSessionId;
+      return typeof parent === 'string' && parent.length > 0 ? parent : sessionId;
+    } catch {
+      return sessionId;
+    }
+  };
+
 // 角色配置页放在会话页签栏，和「群聊」并排（同一个 conversation.view 插槽，排在群聊之后）。
   ctx.effect(
     () =>
@@ -37,34 +48,9 @@ function apply(ctx) {
             if (session === undefined) {
               throw new Error(`dsh-agent-team-roles: session "${sessionId}" is unavailable`);
             }
-            const source = session.eventSource;
-            return {
-              sessionId,
-              subscribe: (listener) => source.subscribe(listener),
-              getWindow: () => source.getSnapshot(),
-// 同团队其它会话的 eventSource：一条转达消息只落在收件人的会话里，这一页要把两边的
-// 窗口都订阅上才看得到完整的收发。
-              withPeers: (ids, selfId) => {
-                const peers = [];
-                for (const id of Array.isArray(ids) ? ids : []) {
-                  const peerId = String(id);
-                  if (peerId === String(selfId)) continue;
-                  try {
-                    const peerSource = ctx.sessions.binding(peerId)?.session?.eventSource;
-                    if (
-                      peerSource !== undefined &&
-                      peerSource !== null &&
-                      typeof peerSource.getSnapshot === 'function'
-                    ) {
-                      peers.push({ id: peerId, source: peerSource });
-                    }
-                  } catch {
-// 该会话还没绑定上（成员刚创建）：下一轮 pageIds 变化会重新订阅。
-                  }
-                }
-                return peers;
-              },
-            };
+// 群聊页只消费宿主推送（SSE），这里把「本会话」和「所属团队的 Lead」都交出去：
+// Lead 归属页面自己算（会话快照里 subagent.address.parentSessionId），宿主不用扫账本反推。
+            return { sessionId, teamId: leadIdOf(sessionId) };
           },
         },
         TeamChatView,
@@ -95,6 +81,8 @@ function apply(ctx) {
       } catch {
         sessionId = undefined
       }
+// 团队模式按会话存：把当前会话交给 HTTP 层，/state 与 set-team 才知道问的是谁。
+      setStateSession(typeof sessionId === 'string' ? sessionId : '');
       const wanted = normalize(arbiterDir)
       let cwd = ''
       try {
@@ -188,17 +176,6 @@ function apply(ctx) {
     ) {
       return;
     }
-
-/** 草稿所在的会话 → 它的 Lead。 */
-    const leadIdOf = (sessionId) => {
-      try {
-        const snapshot = ctx.sessions.binding(sessionId)?.session?.getSnapshot?.();
-        const parent = snapshot?.subagent?.address?.parentSessionId;
-        return typeof parent === 'string' && parent.length > 0 ? parent : sessionId;
-      } catch {
-        return sessionId;
-      }
-    };
 
 /** 名册：宿主同步过来的 team 投影（实时，不需要自己折事件）。 */
     const rosterOf = (leadId) => {

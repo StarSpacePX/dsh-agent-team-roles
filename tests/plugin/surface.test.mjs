@@ -8,6 +8,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { STATE_URL, COMMAND_URL, TEAM_LOG_URL, BASH_DISABLED_ON, expectedBashDisabled } from '../support/plugin-fixtures.mjs'
 
+// 群聊页的数据通道是一条 SSE 路由，路由清单断言把它算进来。
+const TEAM_EVENTS_URL = '/api/dsh-agent-team-roles/events'
+
 test('apply registers one preset per stored role', async () => {
   await withPlugin(
     async ({ registered, routes }) => {
@@ -34,7 +37,7 @@ test('apply registers one preset per stored role', async () => {
 // 正好是客户端要取的那三条精确路由，不多不少。
       assert.deepEqual(
         [...routes.keys()].sort(),
-        [`exact ${COMMAND_URL}`, `exact ${STATE_URL}`, `exact ${TEAM_LOG_URL}`],
+        [`exact ${COMMAND_URL}`, `exact ${TEAM_EVENTS_URL}`, `exact ${STATE_URL}`, `exact ${TEAM_LOG_URL}`],
       )
     },
     {

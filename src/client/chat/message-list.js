@@ -8,6 +8,47 @@ import { Markdown } from './../markdown.js';
 import { blockText, formatClock } from './fold.js';
 import { MARKDOWN_CLASS } from './markdown-style.js';
 
+/** 正文折叠点：前 3 行内有 markdown 标题就用标题（标题行常显、其后折叠）；
+ * 没有标题就前 3 行常显。返回要常显的头和要折叠的尾。 */
+function collapseAt(text) {
+  if (typeof text !== 'string') return { head: String(text ?? ''), rest: '' };
+  const lines = text.split('\n');
+  const heading = lines.slice(0, 3).findIndex((line) => /^#{1,6}\s+/.test(line.trim()));
+  if (heading >= 0) return { head: lines.slice(0, heading + 1).join('\n'), rest: lines.slice(heading + 1).join('\n') };
+  if (lines.length <= 3) return { head: text, rest: '' };
+  return { head: lines.slice(0, 3).join('\n'), rest: lines.slice(3).join('\n') };
+}
+
+/** 一条消息的正文：默认折叠，点「展开」看全文。 */
+function MessageBody({ text }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const { head, rest } = collapseAt(text);
+  const foldable = rest.trim() !== '';
+  const shown = expanded === true || foldable === false ? text : head;
+  return h(
+    React.Fragment,
+    null,
+    Markdown === null
+      ? h('pre', { style: chatStyles.body }, shown)
+      : h(
+          'div',
+          { className: MARKDOWN_CLASS, style: chatStyles.body },
+          h(Markdown, { text: shown, variant: 'body' }),
+        ),
+    foldable
+      ? h(
+          'button',
+          {
+            type: 'button',
+            style: chatStyles.foldButton,
+            onClick: () => setExpanded((current) => current !== true),
+          },
+          expanded === true ? '收起' : '展开',
+        )
+      : null,
+  );
+}
+
 function TeamChatMessages({ p }) {
   const { ordered, order, pickOrder, colorOfRow, nameById, hoverKey, setHoverKey, fade, chipStyle, dotStyle } = p;
   return h(
@@ -69,14 +110,8 @@ function TeamChatMessages({ p }) {
                     targetName,
                   ),
             ),
-// 正文交给宿主自己的 markdown 渲染器（官方聊天正文同款），拿不到就退回纯文本。
-            Markdown === null
-              ? h('pre', { style: chatStyles.body }, blockText(message.content))
-              : h(
-                  'div',
-                  { className: MARKDOWN_CLASS, style: chatStyles.body },
-                  h(Markdown, { text: blockText(message.content), variant: 'body' }),
-                ),
+// 正文交给宿主自己的 markdown 渲染器（官方聊天正文同款）；超过 3 行默认折叠。
+            h(MessageBody, { text: blockText(message.content) }),
           ),
 // 右侧独立一列：时间在上、送达状态在下，统一右对齐。
           h(

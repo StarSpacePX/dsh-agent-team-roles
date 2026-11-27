@@ -290,6 +290,17 @@ const chatStyles = {
 // 时间用最轻的一级文字色，不跟状态色走；送达状态保持自己的绿 / 橙 / 红（ok / pending / failed）。
   time: { color: T.labelTertiary, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
   body: { margin: 0, fontFamily: 'inherit', fontSize: F.sm, whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
+// 消息正文的「展开 / 收起」：无边框小字按钮，跟正文同侧对齐。
+  foldButton: {
+    alignSelf: 'flex-start',
+    marginTop: 2,
+    padding: '2px 0',
+    border: 'none',
+    background: 'transparent',
+    color: T.labelSecondary,
+    fontSize: F.xs,
+    cursor: 'pointer',
+  },
   ok: { color: chat.ok },
 // 每一条的发送结果保持独立的绿 / 红，不受发送者颜色影响。
   pending: { color: chat.pending },
