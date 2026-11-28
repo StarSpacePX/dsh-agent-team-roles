@@ -27,13 +27,37 @@ function TeamChatGraph({ p }) {
     nameById,
     leadIds,
   } = p;
+// 角色依赖图默认折叠，点标题那一行展开/收起。
+  const [collapsed, setCollapsed] = React.useState(true);
   return h(
     React.Fragment,
     null,
-    h('div', { style: chatStyles.sectionBar },
+    h(
+      'button',
+      {
+        type: 'button',
+        style: {
+          ...chatStyles.sectionBar,
+          width: '100%',
+          background: 'transparent',
+          border: 'none',
+          borderBottom: chatStyles.sectionBar.borderBottom,
+          font: 'inherit',
+          textAlign: 'left',
+          color: 'inherit',
+          cursor: 'pointer',
+        },
+        onClick: () => setCollapsed((current) => current !== true),
+        title: collapsed === true ? '展开角色依赖图' : '收起角色依赖图',
+      },
       h('span', { style: chatStyles.sectionTitle }, '角色依赖图'),
     ),
-    leadRows.length > 1
+    collapsed === true
+      ? null
+      : h(
+          React.Fragment,
+          null,
+          leadRows.length > 1
       ? h(
           'div',
           { style: chatStyles.controls },
@@ -189,6 +213,7 @@ function TeamChatGraph({ p }) {
             )
           }),
         ),
+      ),
   );
 }
 

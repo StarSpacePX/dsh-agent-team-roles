@@ -224,6 +224,9 @@ test('C2: 两个方向折成一行「@N ⇄ @M」，展开行标题去掉开头�
   try {
     await panel.mountChat()
     await settleAsync(panel)
+    // 依赖图默认折叠：先点标题行「角色依赖图」（按钮 title = 展开角色依赖图）展开。
+    await clickNode(panel, buttonByTitle(panel.tree, '展开角色依赖图'))
+    await settleAsync(panel)
     assert.ok(panel.text().includes('@2 ⇄ @1'), `两个方向没折成一行：${panel.text()}`)
     const pair = buttonByTitle(panel.tree, 'lead → 开发测试 2 条；开发测试 → lead 1 条')
     assert.ok(pair, `依赖图那一行的 title 不对：${panel.text()}`)
