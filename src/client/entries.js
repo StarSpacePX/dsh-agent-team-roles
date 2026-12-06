@@ -1,6 +1,8 @@
 // 客户端真源码（lib/client.js 是构建产物，勿手改）。
 // 能力表行抽取与过滤（MCP / 技能 / 工具）。
 
+import { SKILL_SOURCE_LABEL } from './constants.js';
+
 const chatTab = {
   disposer: null,
   hidden: null,
@@ -58,7 +60,7 @@ function skillEntries(role, skills) {
   return available.map((skill) => ({
     key: `skill:${skill.name}`,
     item: skill,
-    text: `${skill.name || ''} ${skill.description || ''} ${skill.rootLabel || ''}`,
+    text: `${skill.name || ''} ${skill.description || ''} ${SKILL_SOURCE_LABEL[skill.source] || skill.source || ''}`,
     off: pick && !chosen.has(skill.name),
 // 「继承」表示这个角色什么都没选：那每一行都算未改动，不管勾选框显示什么。
     changed: pick,

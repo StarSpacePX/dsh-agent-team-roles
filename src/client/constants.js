@@ -46,4 +46,15 @@ const CATEGORY_LABEL = {
   other: '其它',
 };
 
-export { STATE_URL, COMMAND_URL, ARBITER_STATE_URL, TEAM_LOG_URL, TEAM_EVENTS_URL, SWITCH_BURST_MS, SKILL_BURST_MS, ERROR_TTL_MS, nakedMemberName, REQUEST_TIMEOUT_MS, GET_ATTEMPTS, RETRY_BACKOFF_MS, CATEGORY_ORDER, CATEGORY_LABEL };
+/** 技能来源的展示名：`/state` 给的是 SkillSource 枚举，面板直接显示 user-dsh 太生硬。
+ * 未知来源原样显示，别把新枚举吞成空白。 */
+const SKILL_SOURCE_LABEL = {
+  'user-dsh': '用户技能目录',
+  'user-agents': '共享 agents 目录',
+  bundled: '随包技能',
+  custom: '自定义目录',
+  project: '项目目录',
+  runtime: '运行时',
+};
+
+export { STATE_URL, COMMAND_URL, ARBITER_STATE_URL, TEAM_LOG_URL, TEAM_EVENTS_URL, SWITCH_BURST_MS, SKILL_BURST_MS, ERROR_TTL_MS, nakedMemberName, REQUEST_TIMEOUT_MS, GET_ATTEMPTS, RETRY_BACKOFF_MS, CATEGORY_ORDER, CATEGORY_LABEL, SKILL_SOURCE_LABEL };

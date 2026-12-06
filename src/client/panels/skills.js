@@ -1,10 +1,20 @@
 // 客户端真源码（lib/client.js 是构建产物，勿手改）。
 // 技能列表面板。
 
+import { SKILL_SOURCE_LABEL } from './../constants.js';
 import { filterEntries, needleMatches, skillEntries } from './../entries.js';
 import { describe, info, note, section } from './../notes.js';
 import { React, h } from './../react.js';
 import { styles } from './../styles.js';
+
+/** 技能所在目录：新契约里是 `resourceBase.path`，没有就退回指令文件路径。
+ * 两者都可能缺（虚拟技能），所以调用方必须容得下空串。 */
+const skillDir = (skill) =>
+  skill && skill.resourceBase && typeof skill.resourceBase.path === 'string'
+    ? skill.resourceBase.path
+    : typeof skill.path === 'string'
+      ? skill.path
+      : '';
 
 function SkillsPanel({ role, skills, pending, onSet, needle = '', onlyChanged = false }) {
 // 默认折叠，跟 MCP 那一块一样。
@@ -141,13 +151,13 @@ function SkillsPanel({ role, skills, pending, onSet, needle = '', onlyChanged = 
                   {
                     key: skill.name,
                     style: styles.child,
-                    title: [skill.name, skill.description || '', skill.dir].filter((part) => part.length > 0).join(' — '),
+                    title: [skill.name, skill.description || '', skillDir(skill)].filter((part) => typeof part === 'string' && part.length > 0).join(' — '),
                   },
                   h(
                     'span',
                     { style: styles.id },
                     skill.name,
-                    h('span', { style: { opacity: 0.6 } }, ` · ${skill.rootLabel}`),
+                    h('span', { style: { opacity: 0.6 } }, ` · ${SKILL_SOURCE_LABEL[skill.source] || skill.source || ''}`),
                   ),
                   h(
                     'span',
