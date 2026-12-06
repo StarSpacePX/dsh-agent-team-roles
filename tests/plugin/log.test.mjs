@@ -12,6 +12,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { call, withPlugin } from '../support/harness.mjs'
+import { pathsFor } from '../../lib/names.js'
 import { fakeLeadSession, teamMemberEvent, teamQueuedEvent, teamDeliveredEvent, fillerEvents, TEAM_LOG_URL } from '../support/plugin-fixtures.mjs'
 
 /** 账本目录跟着 DSH_HOME 走（`defaultDir()` = `<DSH_HOME>/agent-team-roles`），
@@ -111,7 +112,7 @@ test('the team log route reads the whole ledger, not the client window', async (
           data: { childId: 'm-1', name: '架构师', version: 3, mode: 'continuable', label: '架构师' },
         },
       ]
-      const messagesDir = path.join(dir, 'agent-team-roles', 'messages')
+      const messagesDir = pathsFor({ dir }).messagesDir
       await mkdir(messagesDir, { recursive: true })
       const rows = [
         {
@@ -128,7 +129,7 @@ test('the team log route reads the whole ledger, not the client window', async (
         },
       ]
       await writeFile(
-        path.join(messagesDir, 'lead-1.jsonl'),
+        pathsFor({ dir }).journalFile('lead-1'),
         `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`,
         'utf8',
       )
