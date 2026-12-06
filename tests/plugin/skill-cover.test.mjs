@@ -69,6 +69,12 @@ test('名单里的技能被覆盖成不可见，名单外一个都不出', async
       )
       assert.deepEqual(candidates[0].invocation, { modelInvocable: false, userInvocable: false })
       assert.equal(candidates[0].rank, 50)
+// source / provider 是 SkillSummary 的必填字段：缺任何一个，注册表会拒收整批候选，
+// 成员启动直接失败（skill provider returned ... with a non-string source）。
+      assert.equal(candidates[0].source, 'runtime')
+      assert.equal(candidates[0].provider, 'dsh-agent-team-roles-cover')
+      assert.equal(typeof candidates[0].name, 'string')
+      assert.equal(typeof candidates[0].description, 'string')
       assert.equal(candidates[0].description, '用例夹具 push')
 // 被覆盖的技能不提供正文：get 返回 undefined 是契约允许的「已不可加载」。
       assert.equal(await skills.providers[0].provider.get(candidates[0], {}), undefined)
