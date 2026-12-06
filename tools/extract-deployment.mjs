@@ -27,12 +27,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { parseDeployment } from '../lib/deployment.js'
+import { NAMES } from '../lib/names.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 // `TEAM_DEPLOYMENT_SNAPSHOT` is a test seam: the tests must be able to point the
 // tool at a throwaway snapshot, otherwise the "follow the recorded source" path
 // below can never be driven (the shipped snapshot records a real profile path).
-const OUT = process.env.TEAM_DEPLOYMENT_SNAPSHOT || path.join(HERE, '..', 'lib', 'template', 'deployment.json')
+const OUT = process.env.TEAM_DEPLOYMENT_SNAPSHOT || path.join(HERE, '..', 'lib', 'template', NAMES.deploymentFile)
 const LOOP_ID = 'agent-loop'
 const LOOP_NAME = '@deepseek-ai/dsh-agent-loop'
 
