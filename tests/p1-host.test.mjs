@@ -11,7 +11,7 @@ import { apply } from '../lib/index.js'
 import { INSTRUCTION_ROW_ID } from '../lib/deployment.js'
 import { withInstructionHome } from '../lib/roles.js'
 import { rosterText } from '../lib/team-roster.js'
-import { call, createHarness, withPlugin } from './support/harness.mjs'
+import { call, createHarness, readPluginLog, withPlugin } from './support/harness.mjs'
 
 const WINDOW_LABEL = 'agent-team-roles: creation window'
 const STATE_URL = '/api/dsh-agent-team-roles/state'
@@ -20,13 +20,19 @@ const COMMAND_URL = '/api/dsh-agent-team-roles/command'
 /** Install the plugin with the creation window armed, on a throwaway data dir. */
 async function withWindow(run) {
   const base = await mkdtemp(path.join(tmpdir(), 'team-p1-'))
+  const beforeHome = process.env.DSH_HOME
+// 插件日志跟着 DSH_HOME 走：指到临时目录，断言读文件，也不往真实 home 灌测试日志。
+  process.env.DSH_HOME = base
   try {
     const harness = createHarness({ agents: true })
     apply(harness.ctx, { dir: path.join(base, 'roles'), bindMembers: true })
+    harness.home = base
     const effect = harness.effects.find((entry) => entry.label === WINDOW_LABEL)
     assert.ok(effect, '创建窗口没有装上')
     await run(harness, effect.dispose)
   } finally {
+    if (beforeHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = beforeHome
     await rm(base, { recursive: true, force: true })
   }
 }
@@ -245,8 +251,9 @@ test('D3: select 被拒（agent-preset/locked）时，创建照常完成并留�
 
     assert.equal(done, child, '我们的绑定失败绝不能把创建一起拖垮')
     assert.deepEqual(harness.selected, [])
+    const log = await readPluginLog(harness.home)
     assert.ok(
-      harness.log.some((entry) => entry.level === 'warn' && entry.message.includes('成员角色绑定失败')),
+      log.some((entry) => entry.level === 'warn' && entry.message.includes('成员角色绑定失败')),
       '至少要留一条 warn，不许静默失败',
     )
   })

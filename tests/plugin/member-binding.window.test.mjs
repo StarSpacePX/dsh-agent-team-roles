@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { memberNameForRole, roleForMemberName } from '../../lib/roles.js'
 import { ROSTER_ROLE_LINE, rosterText } from '../../lib/team-roster.js'
-import { call, withPlugin } from '../support/harness.mjs'
+import { call, readPluginLog, withPlugin } from '../support/harness.mjs'
 import path from 'node:path'
 import { fakeChild, REVIEWER, LEAD_AGENT, createMember, CHINESE_ROLE, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures.mjs'
 
@@ -18,11 +18,12 @@ import { fakeChild, REVIEWER, LEAD_AGENT, createMember, CHINESE_ROLE, STATE_URL,
 test('agents.create binds the role inside the creation window', async () => {
   await withPlugin(
     async (harness) => {
-      const { selected, log, creation, effects } = harness
+      const { selected, creation, effects } = harness
       assert.ok(
         effects.some((effect) => effect.label === 'agent-team-roles: creation window'),
         'the wrapper is installed as its own effect',
       )
+      const log = await readPluginLog(harness.home)
       assert.ok(log.some((entry) => entry.message.includes('角色绑定已装到创建窗口')))
 
       const agent = fakeChild('reviewer')
@@ -62,11 +63,12 @@ test('agents.resume binds a resumed child the same way', async () => {
 test('without an Agent Teams runtime the descriptor label still names the role', async () => {
   await withPlugin(
     async (harness) => {
-      const { selected, log } = harness
+      const { selected } = harness
 // ctx.get('agentTeams') 是 undefined，没有名册可读，只剩 label 兜底那条路。
       assert.equal(harness.ctx.get('agentTeams'), undefined)
       await createMember(harness, { child: fakeChild('reviewer') })
       assert.deepEqual(selected.map((entry) => entry.preset), ['team-reviewer'])
+      const log = await readPluginLog(harness.home)
       const info = log.find((entry) => entry.level === 'info' && entry.message.includes('已绑定角色'))
       assert.match(info.message, /来源 描述/)
     },

@@ -7,7 +7,7 @@ import { createContext, runInContext } from 'node:vm'
 import { apply } from '../../lib/index.js'
 import { LEAD_DISPATCH_LINES, TEAMMATE_REPLY_LINES, TEAMMATE_STYLE_LINE } from '../../lib/team-roster.js'
 import { NOTICE_MAX_PER_SESSION, NOTICE_SOURCE, idleMembers } from '../../lib/team-watch.js'
-import { call, withPlugin } from '../support/harness.mjs'
+import { call, readPluginLog, withPlugin } from '../support/harness.mjs'
 import { fakeAgent, rosterUp, taskRow, COMMAND_URL } from '../support/plugin-fixtures.mjs'
 
 //#region — 事件驱动派发：任务板变化会唤醒 Lead（用户 的第三条）
@@ -98,7 +98,9 @@ test('a stranded owner is reported, the budget caps the noise, and disposal stop
       await lead.fire('session/event', {}, event)
       assert.equal(lead.notices.length, 0)
       assert.equal(
-        harness.log.some((entry) => entry.level === 'warn' && /任务板监听失败/.test(entry.message)),
+        (await readPluginLog(harness.home)).some(
+          (entry) => entry.level === 'warn' && /任务板监听失败/.test(entry.message),
+        ),
         true,
       )
       harness.teamState.failure = null

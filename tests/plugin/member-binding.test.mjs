@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { memberNameForRole, roleForMemberName } from '../../lib/roles.js'
 import { ROSTER_ROLE_LINE, rosterText } from '../../lib/team-roster.js'
-import { call, withPlugin } from '../support/harness.mjs'
+import { call, readPluginLog, withPlugin } from '../support/harness.mjs'
 import path from 'node:path'
 import { fakeChild, REVIEWER, LEAD_AGENT, createMember, CHINESE_ROLE, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures.mjs'
 
@@ -70,7 +70,7 @@ test('a role is found by Team name, never by its human name', () => {
 test('a teammate binds by its Team name even when the description names no role', async () => {
   await withPlugin(
     async (harness) => {
-      const { selected, teamState, log } = harness
+      const { selected, teamState } = harness
 // spawn_teammate 把自由文本 description 当描述符 label，而旧的只匹配 label 的做法解析不了中文散文。
 // 团队名才是事实，创建窗口从 Lead 的持久名册（listMembers(lead)）读它，因为子代理还没注册。
       const agent = fakeChild('帮我写一份实现方案，越详细越好')
@@ -81,6 +81,7 @@ test('a teammate binds by its Team name even when the description names no role'
         selected.map((entry) => entry.preset),
         ['team-r1abc'],
       )
+      const log = await readPluginLog(harness.home)
       const info = log.find((entry) => entry.level === 'info' && entry.message.includes('已绑定角色'))
       assert.ok(info, 'the binding is reported')
       assert.match(info.message, /成员 r1abc/)
@@ -121,13 +122,14 @@ test('the Team name outranks a descriptor label that names another role', async 
 test('a plain subagent still binds by its label, and a runtime without Agent Teams changes nothing', async () => {
   await withPlugin(
     async (harness) => {
-      const { selected, log } = harness
+      const { selected } = harness
 // 不是团队成员：listMembers 里没有这个子代理的行，只剩 label —— 它照样能用，与之前一致。
       await createMember(harness, { child: fakeChild('reviewer') })
       assert.deepEqual(
         selected.map((entry) => entry.preset),
         ['team-reviewer'],
       )
+      const log = await readPluginLog(harness.home)
       const info = log.find((entry) => entry.level === 'info' && entry.message.includes('已绑定角色'))
       assert.match(info.message, /来源 描述/)
     },
@@ -169,7 +171,7 @@ test('the roster hands the Lead the exact spawn name of every role', () => {
 test('a refused binding is reported and never escapes the creation window', async () => {
   await withPlugin(
     async (harness) => {
-      const { selected, log, selectFailure } = harness
+      const { selected, selectFailure } = harness
 // 注册表拒绝已经开始过的会话。
       selectFailure.message = 'agent-preset/locked: This session has already started'
       let callerSetupRan = false
@@ -184,6 +186,7 @@ test('a refused binding is reported and never escapes the creation window', asyn
 
       assert.equal(callerSetupRan, true, "the caller's own setup is never skipped")
       assert.deepEqual(selected, [], 'nothing was committed')
+      const log = await readPluginLog(harness.home)
       // 没有团队服务时也会有一条「团队接口不齐」的 warn，这里只找绑定失败那条。
       const warning = log.find((entry) => entry.level === 'warn' && /成员角色绑定失败/.test(entry.message))
       assert.ok(warning, 'the refusal is visible in the log')

@@ -1,9 +1,9 @@
 /** 插件装配与 HTTP 面。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { apply } from '../../lib/index.js'
-import { createHarness, settle, call, withPlugin } from '../support/harness.mjs'
+import { createHarness, settle, call, readPluginLog, withPlugin } from '../support/harness.mjs'
 import os from 'node:os'
 import path from 'node:path'
 import { STATE_URL, COMMAND_URL, TEAM_LOG_URL, BASH_DISABLED_ON, expectedBashDisabled } from '../support/plugin-fixtures.mjs'
@@ -49,7 +49,8 @@ test('apply registers one preset per stored role', async () => {
 
 test('a profile without a web server still registers roles and opens no route', async () => {
   await withPlugin(
-    async ({ registered, routes, log, pending }) => {
+    async ({ registered, routes, pending, home }) => {
+      const log = await readPluginLog(home)
       assert.deepEqual(
         registered.map((record) => record.id),
         ['team-architect'],
@@ -207,17 +208,23 @@ test('a broken roles file is reported instead of taking the plugin down', async 
   const dir = await mkdtemp(path.join(os.tmpdir(), 'team-roles-broken-'))
   await writeFile(path.join(dir, 'roles.json'), '{ not json', 'utf8')
   const harness = createHarness()
+// 插件日志跟着 DSH_HOME：这条测试断言的是「初始化失败」写进了插件自己的日志文件。
+  const beforeHome = process.env.DSH_HOME
+  process.env.DSH_HOME = dir
   try {
     apply(harness.ctx, { dir })
-    await settle(harness.log)
+    await settle(dir)
 
     assert.equal(harness.registered.length, 0)
-    assert.ok(harness.log.some((entry) => entry.level === 'error' && entry.message.includes('初始化失败')))
+    const logText = await readFile(path.join(dir, 'logs', 'agent-team-roles.log'), 'utf8')
+    assert.match(logText, /初始化失败/)
 
     const state = await call(harness.routes, STATE_URL)
     assert.equal(state.status, 200)
     assert.ok(state.json.error)
   } finally {
+    if (beforeHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = beforeHome
     await rm(dir, { recursive: true, force: true })
   }
 })

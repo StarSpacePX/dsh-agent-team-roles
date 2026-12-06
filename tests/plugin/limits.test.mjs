@@ -78,10 +78,12 @@ test('a request body over the 1 MB cap is refused with 413 and changes nothing',
         const created = await call(routes, COMMAND_URL, 'POST', { action: 'create-role', name: 'Big' })
         assert.equal(created.status, 200)
 
-// 整个目录的字节快照：不假设索引文件叫什么，也不假设一次 create-role 写出哪几个文件（store.upsert() 只写 <dir>/<id>/role.json，索引 roles.json 走另一条路径）。
+// 整个数据目录的字节快照：不假设索引文件叫什么，也不假设一次 create-role 写出哪几个文件（store.upsert() 只写 <dir>/<id>/role.json，索引 roles.json 走另一条路径）。
+// logs/ 不算数据：413 被拒时插件必须留痕，日志文件本来就会变；断言的是角色数据一个字节都不动。
         const snapshot = async () => {
           const files = {}
           for (const name of (await readdir(dir, { recursive: true })).sort()) {
+            if (String(name).split(path.sep).join('/').startsWith('logs/')) continue
             const full = path.join(dir, name)
             if ((await stat(full)).isDirectory()) continue
             files[name] = (await readFile(full)).toString('base64')

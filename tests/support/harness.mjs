@@ -264,19 +264,47 @@ function createHarness(options = {}) {
   return { ctx: makeCtx(), routes, registered, effects, log, agentPresets, selected, emit, registryState, selectFailure, pending, agentTeams, subagents, agents, agentsOriginal, creation, composedState, liveAgents, teamState }
 }
 
-/** 让插件启动时的 fire-and-forget promise 跑完：它最后一行会记「角色已就绪」或「初始化失败」。等固定轮数不可靠——收养迁移角色会在首次注册前做真文件 I/O。 */
-async function settle(log) {
-  const finished = () =>
-    Array.isArray(log) && log.some((entry) => /角色已就绪|初始化失败/.test(String(entry.message)))
+/** 读插件自己的日志（`<DSH_HOME>/logs/agent-team-roles.log`）。
+ * 插件日志只写文件，所以断言日志的测试统一从这里读，形状与旧的 `harness.log` 一致。
+ * @param {string} home @returns {Promise<{ level: string, message: string }[]>} */
+async function readPluginLog(home) {
+  try {
+    const text = await readFile(path.join(home, 'logs', 'agent-team-roles.log'), 'utf8')
+    return text
+      .split('\n')
+      .filter((line) => line.length > 0)
+      .map((line) => {
+        const matched = /^\S+ (\w+) (.*)$/.exec(line)
+        if (matched === null) return { level: '', message: line }
+        return { level: matched[1].toLowerCase(), message: matched[2] }
+      })
+  } catch {
+    return []
+  }
+}
+
+/** 让插件启动时的 fire-and-forget promise 跑完：它最后一行会记「角色已就绪」或「初始化失败」。
+ * 插件日志只写自己的文件（`<DSH_HOME>/logs/agent-team-roles.log`），所以这里读文件，不看宿主通道。
+ * 等固定轮数不可靠——收养迁移角色会在首次注册前做真文件 I/O。
+ * @param {string} home 本次测试的 DSH_HOME @returns {Promise<void>} */
+async function settle(home) {
+  const file = path.join(home, 'logs', 'agent-team-roles.log')
+  const finished = async () => {
+    try {
+      return /角色已就绪|初始化失败/.test(await readFile(file, 'utf8'))
+    } catch {
+      return false
+    }
+  }
   for (let turn = 0; turn < 1000; turn += 1) {
-    if (finished()) {
+    if (await finished()) {
       // One more turn, so anything queued behind the log line can drain.
       await new Promise((resolve) => setTimeout(resolve, 0))
       return
     }
     await new Promise((resolve) => setTimeout(resolve, turn < 20 ? 0 : 2))
   }
-  throw new Error(`the plugin never finished starting up: ${JSON.stringify((log ?? []).map((e) => e.message))}`)
+  throw new Error(`the plugin never finished starting up: ${file}`)
 }
 
 function fakeRequest(method, body, url) {
@@ -326,13 +354,19 @@ async function withPlugin(run, initialRoles, config, harnessOptions) {
     await writeFile(path.join(dir, 'roles.json'), JSON.stringify(initialRoles), 'utf8')
   }
   const harness = createHarness(harnessOptions)
+// 插件日志跟着 DSH_HOME 走：指到临时目录，既能读到「初始化完成」那条，又不往真实 home 里灌测试日志。
+  const beforeHome = process.env.DSH_HOME
+  process.env.DSH_HOME = dir
   try {
     apply(harness.ctx, { dir, ...(config ?? {}) })
-    await settle(harness.log)
+    await settle(dir)
+    harness.home = dir
     await run(harness, dir)
   } finally {
+    if (beforeHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = beforeHome
     await rm(dir, { recursive: true, force: true })
   }
 }
 
-export { createHarness, settle, fakeRequest, call, withPlugin }
+export { createHarness, settle, fakeRequest, call, withPlugin, readPluginLog }

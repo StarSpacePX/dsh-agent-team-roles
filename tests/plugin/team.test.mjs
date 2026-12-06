@@ -2,7 +2,7 @@
  * 所以面板必须把 sessionId 交给宿主；角色 JSON 的延迟挂载照旧。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { call, withPlugin } from '../support/harness.mjs'
 import { fakeChild, REVIEWER, createMember, withHome, STATE_URL, COMMAND_URL, REBUILD_WAIT_MS, sleep } from '../support/plugin-fixtures.mjs'
@@ -138,7 +138,7 @@ test('a config write answers before anything is registered or diagnosed', async 
           routes,
           COMMAND_URL,
           'POST',
-          { action: 'set-skills', id: 'team-architect', mode: 'pick', ids: [] },
+          { action: 'set-mode', id: 'team-architect', mode: 'minimal' },
           undefined,
           { nowait: true },
         )
@@ -192,15 +192,8 @@ test('re-syncing unchanged roles does not re-mount them', async () => {
 })
 
 test('a member creation mounts the deferred role before selecting it', async () => {
-// 自给自足：set-skills 只接受本部署真的扫得到的技能名，所以用例自带一份技能夹具（曾写死 xlsx，别人的机器上扫不到就挂）。
+// 写一次会改组合的配置（技能隐藏名单不进组合，不产生待挂载状态），不等待后台重建。
   await withHome(async (home) => {
-    await mkdir(path.join(home, 'skills', 'xlsx'), { recursive: true })
-    await writeFile(
-      path.join(home, 'skills', 'xlsx', 'SKILL.md'),
-      '---\nname: xlsx\ndescription: 用例夹具\n---\n\n# xlsx\n',
-      'utf8',
-    )
-
     await withPlugin(
       async (harness) => {
         const { routes, registryState, selected } = harness
@@ -209,7 +202,7 @@ test('a member creation mounts the deferred role before selecting it', async () 
           routes,
           COMMAND_URL,
           'POST',
-          { action: 'set-skills', id: 'team-reviewer', mode: 'pick', ids: ['xlsx'] },
+          { action: 'set-mode', id: 'team-reviewer', mode: 'minimal' },
           undefined,
           { nowait: true },
         )

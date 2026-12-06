@@ -10,7 +10,7 @@ import { apply } from '../../lib/index.js'
 import { LEAD_DISPATCH_LINES, TEAMMATE_REPLY_LINES, TEAMMATE_STYLE_LINE } from '../../lib/team-roster.js'
 import { NOTICE_MAX_PER_SESSION, NOTICE_SOURCE, idleMembers } from '../../lib/team-watch.js'
 import { defaultArbiterDir } from '../../lib/host/arbiter-workspace.js'
-import { call, withPlugin } from '../support/harness.mjs'
+import { call, readPluginLog, withPlugin } from '../support/harness.mjs'
 import { fakeAgent, rosterUp, taskRow, COMMAND_URL } from '../support/plugin-fixtures.mjs'
 
 /** 让 `refresh()` 之后的微任务链跑完（工作区是异步到的）。 */
@@ -88,7 +88,7 @@ test('a roster with no teammates adds nothing, and a non-member agent is left al
       assert.equal(stranger.contexts.length, 0)
       assert.equal(lead.contexts.length, 1)
       assert.equal(lead.contexts[0].text(), '')
-      assert.equal(harness.log.some((entry) => entry.level === 'warn'), false)
+      assert.equal((await readPluginLog(harness.home)).some((entry) => entry.level === 'warn'), false)
     },
     { version: 1, roles: [] },
     undefined,
@@ -110,7 +110,9 @@ test('the roster follows the team and dies with its agent', async () => {
       assert.match(roster.text(), /架构师/)
       await harness.emit('agent/created', { agent: lead.agent })
       assert.equal(
-        harness.log.some((entry) => entry.level === 'warn' || /成员表刷新失败/.test(entry.message)),
+        (await readPluginLog(harness.home)).some(
+          (entry) => entry.level === 'warn' || /成员表刷新失败/.test(entry.message),
+        ),
         true,
         '刷新失败要留痕',
       )

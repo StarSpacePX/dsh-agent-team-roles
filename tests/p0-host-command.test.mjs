@@ -8,7 +8,7 @@ import path from 'node:path'
 
 import { apply, commandStatus, notReady, stateAfterWrite } from '../lib/index.js'
 import { notesPath } from '../lib/notes.js'
-import { createHarness, call, withPlugin } from './support/harness.mjs'
+import { createHarness, call, readPluginLog, withPlugin } from './support/harness.mjs'
 
 const COMMAND_URL = '/api/dsh-agent-team-roles/command'
 
@@ -68,10 +68,11 @@ test('A4: 坏 notes.json 时 export-notes 回 409 且留下 warn 日志', async 
     assert.match(String(response.json.error), /不是合法 JSON/)
     assert.equal(await readFile(file, 'utf8'), '{ 这不是 JSON', '原文件必须一字不改')
 
-    const warned = harness.log.filter((entry) => entry.level === 'warn')
+    const log = await readPluginLog(harness.home)
+    const warned = log.filter((entry) => entry.level === 'warn')
     assert.ok(
       warned.some((entry) => /command export-notes/.test(String(entry.message))),
-      `应有一条带 action 名的 warn 日志，实际：${JSON.stringify(harness.log)}`,
+      `应有一条带 action 名的 warn 日志，实际：${JSON.stringify(log)}`,
     )
   })
 })
@@ -81,10 +82,11 @@ test('A4: 普通拒绝回 400 但也有 warn 日志（路由不再是哑的）',
     const response = await call(harness.routes, COMMAND_URL, 'POST', { action: '没有这个动作' })
 
     assert.equal(response.status, 400)
-    const warned = harness.log.filter((entry) => entry.level === 'warn')
+    const log = await readPluginLog(harness.home)
+    const warned = log.filter((entry) => entry.level === 'warn')
     assert.ok(
       warned.some((entry) => /command 没有这个动作/.test(String(entry.message))),
-      `拒绝也要留日志，实际：${JSON.stringify(harness.log)}`,
+      `拒绝也要留日志，实际：${JSON.stringify(log)}`,
     )
   })
 })
