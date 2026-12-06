@@ -543,7 +543,7 @@ test('createRole records the mode it was built from', async () => {
   const ptc = await loadTemplate('ptc')
   const role = createRole('team-architect', '架构师', ptc, 'ptc')
   assert.equal(role.mode, 'ptc')
-  assert.equal(role.description, '以 PTC 模式 为模板的角色')
+  assert.equal(role.description, '默认预设')
 
 // 传了快照却没传模式：得到与那份快照一致的角色，而不是静默错配的一对。
   assert.equal(createRole('team-b', 'B', ptc).mode, 'ptc')

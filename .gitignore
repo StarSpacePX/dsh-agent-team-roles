@@ -7,6 +7,8 @@ logs/
 
 # 临时目录与系统垃圾
 tmp/
+# 构建/校验工具中途留下的工作目录（.tmp-build-client-* / .tmp-tools-*）
+.tmp-*/
 .DS_Store
 Thumbs.db
 
