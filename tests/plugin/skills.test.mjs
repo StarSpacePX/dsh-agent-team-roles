@@ -225,6 +225,49 @@ test('resets clear the hidden set, and a hand-written row config stays untouched
   }
 })
 
+test('只在成员作用域注册的技能也出现在面板清单里', async () => {
+  const { home } = await skillHome()
+  try {
+    await withPlugin(
+      async (harness) => {
+// 真机上有些技能只在成员作用域里注册（preset 组合行、别的插件的 agent provider），
+// 只读 root 的 list() 看不到它们，面板就会漏、也隐藏不了。
+        harness.liveAgents.push({
+          id: 'agent-only',
+          ctx: {
+            get: (name) =>
+              name === 'skills'
+                ? {
+                    async list() {
+                      return [
+                        {
+                          name: 'agent-only-skill',
+                          description: '只在成员作用域注册',
+                          path: null,
+                          source: 'runtime',
+                          provider: 'other-plugin',
+                        },
+                      ]
+                    },
+                  }
+                : undefined,
+          },
+        })
+
+        const state = await call(harness.routes, STATE_URL)
+        const names = (state.json.skills.available || []).map((skill) => skill.name)
+        assert.ok(names.includes('agent-only-skill'), `并集里应有成员作用域技能，实际：${names.join('、')}`)
+        assert.ok(names.includes('push'), 'root 作用域的技能也还在')
+      },
+      { version: 1, roles: [{ id: 'team-architect', name: '架构师', description: '', order: 10, overrides: {} }] },
+      { home },
+      { agents: true },
+    )
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test('the browser half offers the per-role skill list', async () => {
   const source = await readFile(new URL('../../lib/client.js', import.meta.url), 'utf8')
 // 一块面板、一个动作、一个状态字段。
