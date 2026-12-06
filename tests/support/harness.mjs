@@ -12,6 +12,7 @@ import { NOTICE_MAX_PER_SESSION, NOTICE_SOURCE, idleMembers } from '../../lib/te
 import { memberNameForRole, roleForMemberName } from '../../lib/roles.js'
 import { SHIPPED_MODE_IDS, shippedPreset } from './shipped-presets.mjs'
 import { ROSTER_ROLE_LINE, rosterText } from '../../lib/team-roster.js'
+import { scanSkills } from '../../lib/skills.js'
 
 const STATE_URL = '/api/dsh-agent-team-roles/state'
 const COMMAND_URL = '/api/dsh-agent-team-roles/command'
@@ -217,6 +218,38 @@ function createHarness(options = {}) {
     services.arbiterWorkspace = { dir: () => workspaceDir }
   }
 // 额外塞进来的只读服务（如别的插件 provide 的 arbiterRoles）：验证「这条会话归谁管」这类跨插件判定。
+/** 技能注册表：面板、set-skills 校验、覆盖候选都只问它，不自己扫目录。
+ * harness 用它模拟真注册表：清单来自 `<home>/skills` 下的夹具，provider 注册照真接口。 */
+  const skillsProviders = []
+  let skillsHome = null
+  const skills = {
+    providers: skillsProviders,
+    __setHome(home) {
+      skillsHome = home
+    },
+    async list() {
+      const scan = await scanSkills({ home: skillsHome ?? os.homedir() + path.sep + '.dsh' })
+      return scan.skills.map((skill) => ({
+        name: skill.name,
+        description: skill.description,
+        path: skill.file,
+        source: 'user-dsh',
+        provider: 'skill-filesystem',
+        resourceBase: { kind: 'directory', path: skill.dir },
+      }))
+    },
+    registerProvider(factory) {
+      const control = { signal: new AbortController().signal, invalidate() {} }
+      const provider = factory(control)
+      skillsProviders.push(provider)
+      return () => {
+        const index = skillsProviders.indexOf(provider)
+        if (index >= 0) skillsProviders.splice(index, 1)
+      }
+    },
+  }
+  services.skills = skills
+
   if (options.services !== undefined) Object.assign(services, options.services)
 
   /** Deliver one event the way Cordis does: every listener, awaited, in order. */
@@ -261,7 +294,7 @@ function createHarness(options = {}) {
     return ctx
   }
 
-  return { ctx: makeCtx(), routes, registered, effects, log, agentPresets, selected, emit, registryState, selectFailure, pending, agentTeams, subagents, agents, agentsOriginal, creation, composedState, liveAgents, teamState }
+  return { ctx: makeCtx(), routes, registered, effects, log, agentPresets, selected, emit, registryState, selectFailure, pending, agentTeams, subagents, agents, agentsOriginal, creation, composedState, liveAgents, teamState, skills }
 }
 
 /** 读插件自己的日志（`<DSH_HOME>/logs/agent-team-roles.log`）。
@@ -357,6 +390,8 @@ async function withPlugin(run, initialRoles, config, harnessOptions) {
 // 插件日志跟着 DSH_HOME 走：指到临时目录，既能读到「初始化完成」那条，又不往真实 home 里灌测试日志。
   const beforeHome = process.env.DSH_HOME
   process.env.DSH_HOME = dir
+// 技能夹具挂在 <home>/skills 下；插件的 home 来自 config，没传时才是角色目录。
+  harness.skills.__setHome((config && config.home) || dir)
   try {
     apply(harness.ctx, { dir, ...(config ?? {}) })
     await settle(dir)

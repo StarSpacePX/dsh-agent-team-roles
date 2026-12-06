@@ -8,6 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { call, readPluginLog, withPlugin } from '../support/harness.mjs'
 import { STATE_URL } from '../support/plugin-fixtures.mjs'
+import { scanSkills } from '../../lib/skills.js'
 
 /** 在 DSH_HOME 下造两个技能夹具：名字与 frontmatter 都合法，扫描器会认。 */
 async function seedSkills(home, names) {
@@ -21,11 +22,23 @@ async function seedSkills(home, names) {
   }
 }
 
-/** 假的 skills 服务：只收 provider 工厂，把产出的 provider 留给我们直接调 list。 */
+/** 假的 skills 服务：list() 报 <DSH_HOME>/skills 下的夹具（模拟真注册表），
+ *  registerProvider 收工厂，把产出的 provider 留给我们直接调 list。 */
 function fakeSkills() {
   const providers = []
   return {
     providers,
+    async list() {
+      const scan = await scanSkills()
+      return scan.skills.map((skill) => ({
+        name: skill.name,
+        description: skill.description,
+        path: skill.file,
+        source: 'user-dsh',
+        provider: 'skill-filesystem',
+        resourceBase: { kind: 'directory', path: skill.dir },
+      }))
+    },
     registerProvider(factory) {
       const control = { signal: new AbortController().signal, invalidate() {} }
       const provider = factory(control)
@@ -36,6 +49,15 @@ function fakeSkills() {
       }
     },
   }
+}
+
+/** 覆盖 provider 的注册是异步的（要先读一次技能清单），等它出现再断言。 */
+async function waitProviders(skills, count) {
+  for (let turn = 0; turn < 200; turn += 1) {
+    if (skills.providers.length >= count) return
+    await new Promise((resolve) => setTimeout(resolve, turn < 20 ? 0 : 2))
+  }
+  throw new Error(`覆盖 provider 数量始终不足：期望 ${count}，实际 ${skills.providers.length}`)
 }
 
 /** 一个成员 agent：scope 里能拿到假的 skills 服务，会话头带着角色 preset id。 */
@@ -60,6 +82,7 @@ test('名单里的技能被覆盖成不可见，名单外一个都不出', async
       const agent = fakeMember('agent-1', 'team-devtest', skills)
 
       await harness.emit('agent/created', { agent })
+      await waitProviders(skills, 1)
       assert.equal(skills.providers.length, 1, '成员创建后应注册一个覆盖 provider')
 
       const candidates = await skills.providers[0].provider.list({})
@@ -116,6 +139,7 @@ test('名单里磁盘上不存在的名字只上报、不出候选', async () =>
     async (harness) => {
       await seedSkills(harness.home, ['push'])
       await harness.emit('agent/created', { agent: fakeMember('agent-1', 'team-devtest', skills) })
+      await waitProviders(skills, 1)
       const candidates = await skills.providers[0].provider.list({})
       assert.deepEqual(
         candidates.map((candidate) => candidate.name),
@@ -123,7 +147,7 @@ test('名单里磁盘上不存在的名字只上报、不出候选', async () =>
       )
       const log = await readPluginLog(harness.home)
       assert.ok(
-        log.some((entry) => /名单里 1 个在磁盘上找不到（ghost-skill）/.test(entry.message)),
+        log.some((entry) => /名单里 1 个不在技能清单里（ghost-skill）/.test(entry.message)),
         '找不到的名字要上报',
       )
     },
@@ -145,10 +169,12 @@ test('不是角色 preset 的 agent 不装覆盖，成员销毁时装好的会�
 
       const agent = fakeMember('agent-1', 'team-devtest', skills)
       await harness.emit('agent/created', { agent })
+      await waitProviders(skills, 1)
       assert.equal(skills.providers.length, 1)
 
 // 同一个 agent 重复宣告不重复注册。
       await harness.emit('agent/created', { agent })
+      await new Promise((resolve) => setTimeout(resolve, 0))
       assert.equal(skills.providers.length, 1)
 
       await harness.emit('agent/disposed', { agent })

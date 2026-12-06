@@ -21,8 +21,8 @@ const ALL_VISIBLE = {
   hasToolRow: true,
 }
 
-test('/state lists what the deployment\'s own roots hold', async () => {
-  const { home, push, pptx } = await skillHome()
+test('/state lists what the skill registry holds', async () => {
+  const { home, push } = await skillHome()
   try {
     await withPlugin(
       async ({ routes }) => {
@@ -36,24 +36,17 @@ test('/state lists what the deployment\'s own roots hold', async () => {
           toolPlugin: '@deepseek-ai/dsh-tool-skill',
         })
 
-        const userRoot = state.json.skills.roots.find((root) => root.id === 'user-dsh')
-        assert.equal(userRoot.path, path.join(home, 'skills'))
-        assert.equal(userRoot.exists, true)
-// 这两个根在本机没人用，缺目录不算错。
-        assert.equal(state.json.skills.roots.find((root) => root.id === 'user-agents').exists, false)
-
-// 逐个根断言而非整体断言：项目根的 cwd 是真目录，开发者本机可能真放东西。
-        const mine = state.json.skills.available.filter((skill) => skill.root === 'user-dsh')
+// 清单只问注册表：宿主扫固定几个根，随包/别家插件注册的技能它扫不到（实测漏过 office 系列）。
+        const listed = state.json.skills.available
         assert.deepEqual(
-          mine.map((skill) => skill.name),
+          listed.map((skill) => skill.name).sort(),
           ['pptx', 'push', 'solo'],
         )
-        assert.deepEqual(mine.find((skill) => skill.name === 'push').dir, push)
-        assert.equal(mine.find((skill) => skill.name === 'pptx').description, '做 PPT')
-// 文件形式的那个挂的是它的父目录，不是文件本身。
-        assert.equal(mine.find((skill) => skill.name === 'solo').dir, path.join(home, 'skills'))
-        assert.equal(mine.find((skill) => skill.name === 'solo').kind, 'file')
-        assert.equal(mine.some((skill) => skill.label === 'empty-dir' || skill.label === 'no-frontmatter'), false)
+        assert.equal(listed.find((skill) => skill.name === 'push').path, path.join(push, 'SKILL.md'))
+        assert.equal(listed.find((skill) => skill.name === 'pptx').description, '做 PPT')
+        assert.equal(listed.find((skill) => skill.name === 'push').source, 'user-dsh')
+// 不再自报技能根目录清单：面板只该看到注册表给的技能。
+        assert.equal(state.json.skills.roots, undefined)
 
 // 默认什么都不隐藏：前端拿到的勾选集就是全部可见技能。
         assert.deepEqual(state.json.roles[0].skills, ALL_VISIBLE)
