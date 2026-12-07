@@ -84,7 +84,8 @@ test('a request body over the 1 MB cap is refused with 413 and changes nothing',
         const snapshot = async () => {
           const files = {}
           for (const name of (await readdir(dir, { recursive: true })).sort()) {
-            if (String(name).split(path.sep).join('/').startsWith(`${NAMES.logDir}/`)) continue
+            // 日志目录可能落在数据目录里的任意层级，按段判断而不是只看开头。
+            if (String(name).split(path.sep).includes(NAMES.logDir)) continue
             const full = path.join(dir, name)
             if ((await stat(full)).isDirectory()) continue
             files[name] = (await readFile(full)).toString('base64')

@@ -8,7 +8,7 @@ import path from 'node:path'
 import { apply } from '../../lib/index.js'
 import { pathsFor } from '../../lib/names.js'
 import { createHarness } from './harness-core.mjs'
-/** 读插件自己的日志（`<DSH_HOME>/logs/agent-team-roles.log`）。
+/** 读插件自己的日志（`<DSH_HOME>/agent-team-roles/log/agent-team-roles.log`）。
  * 插件日志只写文件，所以断言日志的测试统一从这里读，形状与旧的 `harness.log` 一致。
  * @param {string} home @returns {Promise<{ level: string, message: string }[]>} */
 async function readPluginLog(home) {
@@ -28,7 +28,7 @@ async function readPluginLog(home) {
 }
 
 /** 让插件启动时的 fire-and-forget promise 跑完：它最后一行会记「角色已就绪」或「初始化失败」。
- * 插件日志只写自己的文件（`<DSH_HOME>/logs/agent-team-roles.log`），所以这里读文件，不看宿主通道。
+ * 插件日志只写自己的文件（`<DSH_HOME>/agent-team-roles/log/agent-team-roles.log`），所以这里读文件，不看宿主通道。
  * 等固定轮数不可靠——收养迁移角色会在首次注册前做真文件 I/O。
  * @param {string} home 本次测试的 DSH_HOME @returns {Promise<void>} */
 async function settle(home) {
