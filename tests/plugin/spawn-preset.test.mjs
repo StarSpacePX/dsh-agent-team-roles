@@ -2,7 +2,7 @@
  * 端到端包装（subagents.startActivation）依赖真机服务，这里锁纯函数与去重规则。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { attachOnce, roleForSpawnName } from '../../lib/host/spawn-preset.js'
+import { attachOnce, installSpawnPreset, restoreSpawnPreset, roleForSpawnName } from '../../lib/host/spawn-preset.js'
 
 const ROLES = [
   { id: 'team-devtest', name: '开发测试', order: 2, overrides: {} },
@@ -54,4 +54,61 @@ test('已经包过的函数不会因为再次安装而叠加', () => {
   const once = service.startActivation
   attachOnce(h, service)
   assert.equal(service.startActivation, once, '同一对象装两次仍是同一个包装')
+})
+
+test('卸载时把创建入口原样还回去', () => {
+  const original = async () => ({ name: 'x', childId: 'y' })
+  const service = { startActivation: original }
+  const h = { store: { roles: ROLES }, options: { prefix: 'team-' } }
+
+  attachOnce(h, service)
+  assert.notEqual(service.startActivation, original)
+  restoreSpawnPreset(h)
+  assert.equal(service.startActivation, original, '卸载后必须回到原函数')
+})
+
+test('还原之后还能重新接管：别把原函数记成已经包过', () => {
+  const original = async () => ({ name: 'x', childId: 'y' })
+  const service = { startActivation: original }
+  const h = { store: { roles: ROLES }, options: { prefix: 'team-' } }
+
+  attachOnce(h, service)
+  restoreSpawnPreset(h)
+  attachOnce(h, service)
+  assert.notEqual(service.startActivation, original, '重新启用插件要能重新接管')
+})
+
+test('别人后来又包了一层，卸载时不覆盖它', () => {
+  const original = async () => ({ name: 'x', childId: 'y' })
+  const service = { startActivation: original }
+  const h = { store: { roles: ROLES }, options: { prefix: 'team-' } }
+
+  attachOnce(h, service)
+  const theirs = async () => ({ name: 'theirs', childId: 'z' })
+  service.startActivation = theirs
+  restoreSpawnPreset(h)
+  assert.equal(service.startActivation, theirs, '只还原仍是我们那层的入口')
+})
+
+test('插件卸载走 effect 清理，创建入口跟着还原', () => {
+  const original = async () => ({ name: 'x', childId: 'y' })
+  const service = { startActivation: original }
+  const cleanups = []
+  const h = {
+    store: { roles: ROLES },
+    options: { prefix: 'team-' },
+    ctx: {
+      get: (name) => (name === 'subagents' ? service : null),
+      on: () => () => {},
+      effect: (run) => {
+        const dispose = run()
+        if (typeof dispose === 'function') cleanups.push(dispose)
+      },
+    },
+  }
+
+  installSpawnPreset(h)
+  assert.notEqual(service.startActivation, original, '装上就接管')
+  for (const dispose of cleanups) dispose()
+  assert.equal(service.startActivation, original, '插件卸载后入口必须还回去')
 })
