@@ -2,6 +2,10 @@
 
 按版本记改动，格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号照 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [4.0.1] - 2026-12-07
+
+- 修复技能覆盖域。
+
 ## [4.0] - 2026-12-07
 
 - 重构日志规范和能力架构。
