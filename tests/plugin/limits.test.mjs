@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { apply } from '../../lib/index.js'
+import { NAMES } from '../../lib/names.js'
 import { DEFAULT_MODE, resolveGate } from '../../lib/template.js'
 import { createHarness, call, withPlugin } from '../support/harness.mjs'
 import path from 'node:path'
@@ -79,11 +80,11 @@ test('a request body over the 1 MB cap is refused with 413 and changes nothing',
         assert.equal(created.status, 200)
 
 // 整个数据目录的字节快照：不假设索引文件叫什么，也不假设一次 create-role 写出哪几个文件（store.upsert() 只写 <dir>/<id>/role.json，索引 roles.json 走另一条路径）。
-// logs/ 不算数据：413 被拒时插件必须留痕，日志文件本来就会变；断言的是角色数据一个字节都不动。
+// 日志目录不算数据：413 被拒时插件必须留痕，日志文件本来就会变；断言的是角色数据一个字节都不动。
         const snapshot = async () => {
           const files = {}
           for (const name of (await readdir(dir, { recursive: true })).sort()) {
-            if (String(name).split(path.sep).join('/').startsWith('logs/')) continue
+            if (String(name).split(path.sep).join('/').startsWith(`${NAMES.logDir}/`)) continue
             const full = path.join(dir, name)
             if ((await stat(full)).isDirectory()) continue
             files[name] = (await readFile(full)).toString('base64')

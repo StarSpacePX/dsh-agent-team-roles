@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import { DEFAULT_NOTES, NOTE_KEYS } from '../../lib/notes.js'
+import { pathsFor } from '../../lib/names.js'
 import { call, withPlugin } from '../support/harness.mjs'
 import path from 'node:path'
 import { withHome, definitionOf, argumentText, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures.mjs'
@@ -15,7 +16,7 @@ test('the panel reads its explanations from notes.json, and a missing file is no
     const state = await call(routes, STATE_URL)
     assert.equal(state.status, 200)
     assert.equal(state.json.notes.error, null)
-    assert.equal(state.json.notesFile, path.join(dir, 'notes.json'))
+    assert.equal(state.json.notesFile, pathsFor({ dir }).notesFile)
     // 一份都没有改过：全部键都来自内置默认值
     assert.deepEqual(state.json.notes.custom, [])
     assert.equal(state.json.notes.values.refresh, DEFAULT_NOTES.refresh)
@@ -55,7 +56,7 @@ test('a broken notes.json is reported, and every default still renders', async (
 
 test('export-notes writes every key once, and never overwrites an edited one', async () => {
   await withPlugin(async ({ routes }, dir) => {
-    const file = path.join(dir, 'notes.json')
+    const file = pathsFor({ dir }).notesFile
     const first = await call(routes, COMMAND_URL, 'POST', { action: 'export-notes' })
     assert.equal(first.status, 200)
     assert.equal(first.json.result.file, file)

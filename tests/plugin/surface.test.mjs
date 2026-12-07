@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { apply } from '../../lib/index.js'
+import { pathsFor } from '../../lib/names.js'
 import { createHarness, settle, call, readPluginLog, withPlugin } from '../support/harness.mjs'
 import os from 'node:os'
 import path from 'node:path'
@@ -216,7 +217,7 @@ test('a broken roles file is reported instead of taking the plugin down', async 
     await settle(dir)
 
     assert.equal(harness.registered.length, 0)
-    const logText = await readFile(path.join(dir, 'logs', 'agent-team-roles.log'), 'utf8')
+    const logText = await readFile(pathsFor({ home: dir }).logFile, 'utf8')
     assert.match(logText, /初始化失败/)
 
     const state = await call(harness.routes, STATE_URL)

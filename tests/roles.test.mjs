@@ -23,6 +23,8 @@ import { shippedPreset } from './support/shipped-presets.mjs'
 import { ID_PATTERN, RESERVED_IDS, RoleStore, normalizeRole } from '../lib/store.js'
 import { ROLE_PALETTE, colorForRoleId, nextRoleColor } from '../lib/roleColor.js'
 import { buildDefinition, buildDefinitions, createRole, slugify, withInstructionHome } from '../lib/roles.js'
+import { roleDir, roleFile } from '../lib/roleFiles.js'
+import { pathsFor } from '../lib/names.js'
 
 /** 出厂模式的顶层行（测试夹具）。插件不再自带快照：运行时从部署的 Loader 读预设声明，
  * 测试里没有部署，所以那四份声明放在 tests/fixtures/presets/。 */
@@ -290,12 +292,12 @@ test('RoleStore writes each role into its own directory and leaves no temp file'
     await store.upsert({ id: 'team-a', name: 'A' })
 
 // 角色现在是自己一个文件，索引只放设置 —— 这才让「每个角色一个 json」真的成立。
-    const text = await readFile(path.join(dir, 'team-a', 'role.json'), 'utf8')
+    const text = await readFile(roleFile(dir, 'team-a'), 'utf8')
     assert.equal(JSON.parse(text).id, 'team-a')
 
     const { readdir } = await import('node:fs/promises')
     assert.deepEqual(await readdir(dir), ['team-a'])
-    assert.deepEqual(await readdir(path.join(dir, 'team-a')), ['role.json'])
+    assert.deepEqual(await readdir(roleDir(dir, 'team-a')), ['role.json'])
   })
 })
 
@@ -321,10 +323,10 @@ test('RoleStore migrates a v1 index into per-role files', async () => {
     assert.equal(store.settings.hideChatTab, true)
 
     // The inline copy is gone, the role file is not.
-    const index = JSON.parse(await readFile(path.join(dir, 'roles.json'), 'utf8'))
+    const index = JSON.parse(await readFile(pathsFor({ dir }).rolesFile, 'utf8'))
     assert.equal(index.version, 3)
     assert.deepEqual(index.roles, undefined)
-    const role = JSON.parse(await readFile(path.join(dir, 'team-old', 'role.json'), 'utf8'))
+    const role = JSON.parse(await readFile(roleFile(dir, 'team-old'), 'utf8'))
     assert.equal(role.description, 'inline')
 
     // A second load is a no-op: nothing is migrated twice.
@@ -601,7 +603,7 @@ test('an old role file gets a colour written back on load', async () => {
     const store = new RoleStore(dir)
     await store.load()
     assert.deepEqual(store.colored, ['team-old'], '载入时要把没颜色的角色补上')
-    const written = JSON.parse(await readFile(path.join(dir, 'team-old', 'role.json'), 'utf8'))
+    const written = JSON.parse(await readFile(roleFile(dir, 'team-old'), 'utf8'))
     assert.match(written.color, /^#[0-9A-F]{6}$/, '颜色必须落盘在角色自己的 role.json 里')
 
     // 不动点：第二次载入没什么可补的，也不会重写。

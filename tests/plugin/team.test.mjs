@@ -3,8 +3,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import { call, withPlugin } from '../support/harness.mjs'
+import { pathsFor } from '../../lib/names.js'
 import { fakeChild, REVIEWER, createMember, withHome, STATE_URL, COMMAND_URL, REBUILD_WAIT_MS, sleep } from '../support/plugin-fixtures.mjs'
 
 /** 面板所在会话（Lead）的 id：/state 与 set-team 都要带它。 */
@@ -49,7 +49,7 @@ test('set-team flips the Session team mode and keeps member binding in step', as
       assert.deepEqual(teamState.calls, [{ id: 'session-lead', enabled: true }])
 
 // 成员绑定开关是文档设置，刷新后仍在——运行时就位后正是它让角色可达。
-      const document = JSON.parse(await readFile(path.join(dir, 'roles.json'), 'utf8'))
+      const document = JSON.parse(await readFile(pathsFor({ dir }).rolesFile, 'utf8'))
       assert.equal(document.settings.bindMembers, true)
 
       const off = await call(routes, COMMAND_URL, 'POST', { action: 'set-team', enabled: false, sessionId: 'session-lead' })

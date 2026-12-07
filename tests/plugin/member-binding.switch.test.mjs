@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { memberNameForRole, roleForMemberName } from '../../lib/roles.js'
 import { ROSTER_ROLE_LINE, rosterText } from '../../lib/team-roster.js'
 import { call, withPlugin } from '../support/harness.mjs'
-import path from 'node:path'
+import { pathsFor } from '../../lib/names.js'
 import { fakeChild, REVIEWER, LEAD_AGENT, createMember, CHINESE_ROLE, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures.mjs'
 
 test('set-bind-members persists a document-level switch the UI can flip', async () => {
@@ -92,7 +92,7 @@ test('set-hide-chat-tab persists the R6 switch, defaulting to "shown"', async ()
     const hidden = await call(routes, COMMAND_URL, 'POST', { action: 'set-hide-chat-tab', enabled: true })
     assert.equal(hidden.json.state.hideChatTab, true)
 
-    const stored = JSON.parse(await readFile(path.join(dir, 'roles.json'), 'utf8'))
+    const stored = JSON.parse(await readFile(pathsFor({ dir }).rolesFile, 'utf8'))
     assert.equal(stored.settings.hideChatTab, true)
 
 // 文档级设置必须能重载存活，也要能翻回去。

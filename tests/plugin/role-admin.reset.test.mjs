@@ -6,6 +6,8 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { call, withPlugin } from '../support/harness.mjs'
 import path from 'node:path'
 import { REVIEWER, withHome, definitionOf, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures.mjs'
+import { agentsMdFile, roleDir, roleFile } from '../../lib/roleFiles.js'
+import { pathsFor } from '../../lib/names.js'
 
 test('create-role gives the role a directory with its own config and instructions', async () => {
   await withHome(async (home) => {
@@ -18,9 +20,9 @@ test('create-role gives the role a directory with its own config and instruction
         assert.equal(created.json.agentsMd.copied, true)
 
         const role = created.json.state.roles.find((item) => item.id === 'team-reviewer')
-        assert.equal(role.dir, path.join(dir, 'team-reviewer'))
-        assert.equal(role.roleFile, path.join(dir, 'team-reviewer', 'role.json'))
-        assert.equal(role.agentsMdFile, path.join(dir, 'team-reviewer', 'AGENTS.md'))
+        assert.equal(role.dir, roleDir(dir, 'team-reviewer'))
+        assert.equal(role.roleFile, roleFile(dir, 'team-reviewer'))
+        assert.equal(role.agentsMdFile, agentsMdFile(dir, 'team-reviewer'))
 // 角色自己的 AGENTS.md 靠把 agent-instructions 行的 dshHome 指到角色目录接上
 // 文件就在 home 里，用户不用输路径，也不需要 loop 行才让 dsh 读到它。
         assert.equal(role.agentsMd.dshHome, role.dir)
@@ -29,7 +31,7 @@ test('create-role gives the role a directory with its own config and instruction
 
 // 角色真的是那个文件 —— 索引只存设置。（它随第一个设置出现，所以先写一个。）
         await call(routes, COMMAND_URL, 'POST', { action: 'set-hide-chat-tab', enabled: true })
-        const index = JSON.parse(await readFile(path.join(dir, 'roles.json'), 'utf8'))
+        const index = JSON.parse(await readFile(pathsFor({ dir }).rolesFile, 'utf8'))
         assert.equal(index.version, 3)
         assert.equal(index.roles, undefined)
         assert.equal(index.settings.hideChatTab, true)
@@ -88,17 +90,17 @@ test('renaming a role moves its directory, its file and its preset', async () =>
         const after = renamed.json.state.roles.find((item) => item.id === 'team-qa-1')
         assert.equal(after.name, 'Reviewer 2')
         assert.equal(after.order, 2)
-        assert.equal(after.dir, path.join(dir, 'team-qa-1'))
-        assert.equal(after.roleFile, path.join(dir, 'team-qa-1', 'role.json'))
-        assert.equal(after.agentsMdFile, path.join(dir, 'team-qa-1', 'AGENTS.md'))
+        assert.equal(after.dir, roleDir(dir, 'team-qa-1'))
+        assert.equal(after.roleFile, roleFile(dir, 'team-qa-1'))
+        assert.equal(after.agentsMdFile, agentsMdFile(dir, 'team-qa-1'))
         assert.equal(after.agentsMd.dshHome, after.dir)
 // 覆盖行按行 id 存，改名不动它。
         assert.deepEqual(after.overrides['tool-web'], { disabled: true })
 
 // 磁盘上：旧目录没了、新 role.json 换了 id、手写的 AGENTS.md 跟着目录走。
-        await assert.rejects(readFile(path.join(dir, 'team-reviewer', 'role.json'), 'utf8'))
+        await assert.rejects(readFile(roleFile(dir, 'team-reviewer'), 'utf8'))
         assert.equal(JSON.parse(await readFile(after.roleFile, 'utf8')).id, 'team-qa-1')
-        assert.equal(await readFile(path.join(dir, 'team-qa-1', 'AGENTS.md'), 'utf8'), '# hand written\n')
+        assert.equal(await readFile(agentsMdFile(dir, 'team-qa-1'), 'utf8'), '# hand written\n')
 
 // 新 id 就是新身份：还能按它更新，不是只在返回值里换个字。
         const again = await call(routes, COMMAND_URL, 'POST', { action: 'update-role', id: 'team-qa-1', order: 3 })
@@ -140,7 +142,7 @@ test('renaming a role moves its directory, its file and its preset', async () =>
 // 失败的改名原地不动：目录、文件、注册名都还在。
         const settled = await call(routes, STATE_URL)
         assert.equal(settled.json.roles.some((item) => item.id === 'team-qa-1'), true)
-        assert.equal(JSON.parse(await readFile(path.join(dir, 'team-qa-1', 'role.json'), 'utf8')).id, 'team-qa-1')
+        assert.equal(JSON.parse(await readFile(roleFile(dir, 'team-qa-1'), 'utf8')).id, 'team-qa-1')
         assert.equal(registered.some((record) => record.id === 'team-qa-1' && !record.disposed), true)
       },
       undefined,
@@ -195,7 +197,7 @@ test('reset-item restores one dimension at a time', async () => {
         const afterMd = mdReset.json.state.roles.find((item) => item.id === 'team-reviewer')
 // 文件回到主会话那份的副本，把行指到别的候选列表的 override 也一起消失。
         assert.equal(await readFile(afterMd.agentsMdFile, 'utf8'), '# main session rules\n')
-        assert.equal(afterMd.agentsMd.source, path.join(home, 'AGENTS.md'))
+        assert.equal(afterMd.agentsMd.source, pathsFor({ home }).homeAgentsMd)
         assert.equal(afterMd.overrides['agent-instructions'], undefined)
         assert.equal(afterMd.overrides['tool-web'].disabled, true)
 

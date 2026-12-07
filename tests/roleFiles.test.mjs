@@ -6,9 +6,9 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
+import { pathsFor } from '../lib/names.js'
+
 import {
-  AGENTS_MD_FILE,
-  ROLE_FILE,
   agentsMdFile,
   createAgentsMd,
   pickAgentsMdSource,
@@ -34,8 +34,8 @@ async function withSandbox(run) {
 
 test('role files all live inside the role directory', () => {
   assert.equal(roleDir('C:\\data', 'team-a'), path.join('C:\\data', 'team-a'))
-  assert.equal(roleFile('C:\\data', 'team-a'), path.join('C:\\data', 'team-a', ROLE_FILE))
-  assert.equal(agentsMdFile('C:\\data', 'team-a'), path.join('C:\\data', 'team-a', AGENTS_MD_FILE))
+  assert.equal(roleFile('C:\\data', 'team-a'), path.join('C:\\data', 'team-a', 'role.json'))
+  assert.equal(agentsMdFile('C:\\data', 'team-a'), path.join('C:\\data', 'team-a', 'AGENTS.md'))
 })
 
 test('a new role copies the fixed user-global AGENTS.md', async () => {
@@ -44,12 +44,12 @@ test('a new role copies the fixed user-global AGENTS.md', async () => {
     assert.equal(await pickAgentsMdSource({ home }), null)
 
     await writeFile(path.join(home, 'AGENTS.md'), '# global\n- use pnpm\n', 'utf8')
-    assert.equal(await pickAgentsMdSource({ home }), path.join(home, 'AGENTS.md'))
+    assert.equal(await pickAgentsMdSource({ home }), pathsFor({ home }).homeAgentsMd)
 
 // 工作区文件不影响：成员进入项目后读的是那个项目自己的 AGENTS.md，没什么可快照的。
     await writeFile(path.join(cwd, 'AGENTS.md'), '# project\n- keep it short\n', 'utf8')
     await writeFile(path.join(cwd, 'CLAUDE.md'), '# claude\n- be brief\n', 'utf8')
-    assert.equal(await pickAgentsMdSource({ cwd, home }), path.join(home, 'AGENTS.md'))
+    assert.equal(await pickAgentsMdSource({ cwd, home }), pathsFor({ home }).homeAgentsMd)
   })
 })
 
@@ -59,7 +59,7 @@ test('the 10-byte workspace placeholder never mattered (/ m10519)', async () => 
 
 // 曾经让新角色看起来空的元凶：它存在、非空、却没说什么 —— 现在没人看它，无关了。
     await writeFile(path.join(cwd, 'AGENTS.md'), '\n#  暂无\n', 'utf8')
-    assert.equal(await pickAgentsMdSource({ cwd, home }), path.join(home, 'AGENTS.md'))
+    assert.equal(await pickAgentsMdSource({ cwd, home }), pathsFor({ home }).homeAgentsMd)
   })
 })
 
@@ -77,7 +77,7 @@ test('createAgentsMd copies the source into the role directory', async () => {
 
     const created = await createAgentsMd({ dir, id: 'team-a', source })
     assert.deepEqual(created, {
-      file: path.join(dir, 'team-a', 'AGENTS.md'),
+      file: agentsMdFile(dir, 'team-a'),
       source,
       copied: true,
     })

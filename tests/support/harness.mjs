@@ -7,6 +7,7 @@ import path from 'node:path'
 import { createContext, runInContext } from 'node:vm'
 
 import { apply } from '../../lib/index.js'
+import { pathsFor } from '../../lib/names.js'
 import { DEFAULT_NOTES, NOTE_KEYS } from '../../lib/notes.js'
 import { NOTICE_MAX_PER_SESSION, NOTICE_SOURCE, idleMembers } from '../../lib/team-watch.js'
 import { memberNameForRole, roleForMemberName } from '../../lib/roles.js'
@@ -302,7 +303,7 @@ function createHarness(options = {}) {
  * @param {string} home @returns {Promise<{ level: string, message: string }[]>} */
 async function readPluginLog(home) {
   try {
-    const text = await readFile(path.join(home, 'logs', 'agent-team-roles.log'), 'utf8')
+    const text = await readFile(pathsFor({ home }).logFile, 'utf8')
     return text
       .split('\n')
       .filter((line) => line.length > 0)
@@ -321,7 +322,7 @@ async function readPluginLog(home) {
  * 等固定轮数不可靠——收养迁移角色会在首次注册前做真文件 I/O。
  * @param {string} home 本次测试的 DSH_HOME @returns {Promise<void>} */
 async function settle(home) {
-  const file = path.join(home, 'logs', 'agent-team-roles.log')
+  const file = pathsFor({ home }).logFile
   const finished = async () => {
     try {
       return /角色已就绪|初始化失败/.test(await readFile(file, 'utf8'))

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { readFile, rm } from 'node:fs/promises'
 import { call, withPlugin } from '../support/harness.mjs'
 import path from 'node:path'
+import { roleFile } from '../../lib/roleFiles.js'
 import { skillHome, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures.mjs'
 
 /** 角色初始状态：什么都没隐藏，所以勾选集就是部署里全部技能。 */
@@ -86,7 +87,7 @@ test('picking skills stores the hidden set, not the visible one', async () => {
         assert.equal(latest.definition.plugins.filter((entry) => entry.id === 'skill-filesystem').length, 1)
 
 // 这是存下来的决定，不是界面状态。
-        const onDisk = JSON.parse(await readFile(path.join(dir, 'team-architect', 'role.json'), 'utf8'))
+        const onDisk = JSON.parse(await readFile(roleFile(dir, 'team-architect'), 'utf8'))
         assert.deepEqual(onDisk.skills, { deny: ['pptx', 'solo'] })
 
 // 回到 inherit：名单清空，全部技能重新可见。
@@ -121,7 +122,7 @@ test('a skill this deployment does not hold is refused, not stored', async () =>
         assert.equal(refused.status, 400)
         assert.match(refused.json.error, /这个部署里没有技能：ghost-skill/)
 // 文件与名单都没动。
-        const onDisk = JSON.parse(await readFile(path.join(dir, 'team-architect', 'role.json'), 'utf8'))
+        const onDisk = JSON.parse(await readFile(roleFile(dir, 'team-architect'), 'utf8'))
         assert.deepEqual(onDisk.skills ?? { deny: [] }, { deny: [] })
 
         const badMode = await call(routes, COMMAND_URL, 'POST', {

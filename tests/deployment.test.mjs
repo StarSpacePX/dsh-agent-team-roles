@@ -6,6 +6,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
+import { pathsFor } from '../lib/names.js'
+
 import {
   GATE_PLUGIN_NAME,
   INSTRUCTION_ROW_ID,
@@ -82,7 +84,7 @@ test('readMcpServers treats a missing file as "no servers", not a failure', asyn
     const missing = await readMcpServers(home)
     assert.equal(missing.error, null)
     assert.deepEqual(missing.servers, [])
-    assert.equal(missing.file, path.join(home, 'storages', 'mcp_connector.json'))
+    assert.equal(missing.file, pathsFor({ home }).mcpStorage)
 
     await mkdir(path.join(home, 'storages'), { recursive: true })
     await writeFile(path.join(home, 'storages', 'mcp_connector.json'), '{ not json', 'utf8')

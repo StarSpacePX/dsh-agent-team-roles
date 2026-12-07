@@ -7,7 +7,8 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { exportNotes, notesPath } from '../lib/notes.js'
-import { createAgentsMd, roleDir, roleFile } from '../lib/roleFiles.js'
+import { createAgentsMd, agentsMdFile, roleDir, roleFile } from '../lib/roleFiles.js'
+import { NAMES } from '../lib/names.js'
 import { call, withPlugin } from './support/harness.mjs'
 
 const COMMAND_URL = '/api/dsh-agent-team-roles/command'
@@ -83,7 +84,7 @@ test('A1: createAgentsMd 不会在数据目录外留下任何文件', async () =
 test('A1: 合法 id 仍然正常写出 AGENTS.md', async () => {
   await withDataDir(async (dir) => {
     const copied = await createAgentsMd({ dir, id: 'team-ok' })
-    assert.equal(copied.file, path.join(dir, 'team-ok', 'AGENTS.md'))
+    assert.equal(copied.file, agentsMdFile(dir, 'team-ok'))
     assert.equal(await exists(copied.file), true)
   })
 })
@@ -123,7 +124,7 @@ test('A2: notes.json 坏 JSON 时 exportNotes 报错、原文件逐字节不变�
     const after = await readFile(file)
     assert.deepEqual(after, before, '坏 JSON 的原文件必须逐字节不变')
 
-    const backups = (await readdir(dir)).filter((name) => name.startsWith('notes.json.corrupt-'))
+    const backups = (await readdir(dir)).filter((name) => name.startsWith(`${NAMES.notesFile}${NAMES.corruptSuffix}`))
     assert.equal(backups.length, 1, `应留下 1 份 corrupt 备份，实际 ${backups.length}`)
     assert.deepEqual(
       await readFile(path.join(dir, backups[0])),
@@ -220,7 +221,7 @@ test('A2-followup: notes.json 是合法 JSON 却不是对象时，同样拒绝�
       )
 
       assert.deepEqual(await readFile(file), before, `${text}：原文件必须逐字节不变`)
-      const backups = (await readdir(dir)).filter((name) => name.startsWith('notes.json.corrupt-'))
+      const backups = (await readdir(dir)).filter((name) => name.startsWith(`${NAMES.notesFile}${NAMES.corruptSuffix}`))
       assert.equal(backups.length, 1, `${text}：应留下 1 份备份，实际 ${backups.length}`)
       assert.deepEqual(await readFile(path.join(dir, backups[0])), before, '备份内容应与原文件一致')
     })

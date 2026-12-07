@@ -6,9 +6,10 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { call, withPlugin } from '../support/harness.mjs'
 import path from 'node:path'
 import { REVIEWER, withHome, definitionOf, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures.mjs'
+import { agentsMdFile } from '../../lib/roleFiles.js'
 
 test('a new role works in its own directory, and its AGENTS.md is wired to it', async () => {
-  await withPlugin(async ({ registered, routes }) => {
+  await withPlugin(async ({ registered, routes }, dir) => {
     await call(routes, COMMAND_URL, 'POST', { action: 'create-role', name: 'Reviewer' })
 
     const before = await call(routes, STATE_URL)
@@ -23,7 +24,7 @@ test('a new role works in its own directory, and its AGENTS.md is wired to it', 
 // 建角色就是建目录，目录里的规则文件自动接上，用户不用输路径。
     const created = before.json.roles.find((role) => role.id === 'team-reviewer')
     assert.match(path.basename(created.dir), /^team-reviewer$/)
-    assert.equal(created.agentsMdFile, path.join(created.dir, 'AGENTS.md'))
+    assert.equal(created.agentsMdFile, agentsMdFile(dir, 'team-reviewer'))
     assert.equal(created.agentsMd.dshHome, created.dir)
     assert.equal(created.agentsMd.linked, true)
     assert.equal(created.capabilities.loop, undefined)
@@ -74,7 +75,7 @@ test('a role file with a loop block is normalized instead of round-tripped', asy
 // 早于插件门的角色文件会补上空的块。
           toolGate: { deny: [] },
         })
-        assert.equal(reloaded.json.state.roles[0].agentsMdFile, path.join(dir, 'team-reviewer', 'AGENTS.md'))
+        assert.equal(reloaded.json.state.roles[0].agentsMdFile, agentsMdFile(dir, 'team-reviewer'))
         assert.equal(reloaded.json.state.roles[0].agentsMd.linked, true)
 
         const plugins = definitionOf(registered, 'team-reviewer').plugins
