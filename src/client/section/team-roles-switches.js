@@ -123,7 +123,7 @@ function useTeamRolesSwitches(core, drafts) {
   };
 
 // 新建行的可选 id：draftRoleId 是完整 preset id（带前缀），
-// draftMemberName 是 spawn_teammate 要用的名字。
+// draftMemberName 是 subagent 要用的名字。
   return {
     commitSkills,
     commitSwitches,

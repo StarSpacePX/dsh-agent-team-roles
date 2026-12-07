@@ -96,7 +96,7 @@ function TeamRolesColumns(vm) {
 // 常态说明收进标题旁的 ⓘ（文案键 roleMemberName，与宿主 DEFAULT_NOTES 逐字一致）。
                 info(
                   'roleMemberName',
-                  '成员名：{member}（spawn_teammate 用这个名字）。角色 ID 决定成员名：改 ID 等于换成员名，已经建好的成员不会跟着改名。',
+                  '成员名：{member}（subagent 用这个名字）。角色 ID 决定成员名：改 ID 等于换成员名，已经建好的成员不会跟着改名。',
                   { member: selectedMemberName },
                 ),
               ),
@@ -115,7 +115,7 @@ function TeamRolesColumns(vm) {
                       ? '角色 ID 只能用英文小写字母、数字和短横线（例如 devtest、qa-1）。'
                       : idDraftTaken
                         ? `已经有角色在用这个 ID：${selectedIdDraft}`
-                        : `保存后：角色 ID ${selectedIdDraft} · 成员名 ${selectedMemberName}（spawn_teammate 用这个名字；已经建好的成员不会跟着改名）`,
+                        : `保存后：角色 ID ${selectedIdDraft} · 成员名 ${selectedMemberName}（subagent 用这个名字；已经建好的成员不会跟着改名）`,
                   )
                 : null,
             ),

@@ -20,7 +20,7 @@ test('the create-role row takes an explicit English id', async () => {
   assert.match(source, /const draftRoleId = roleIdFromInput\(newId, newRoleIdPrefix\)/)
   assert.match(source, /\.\.\.\(draftRoleId === '' \? null : \{ id: draftRoleId \}\)/)
 // 敲下去就能看见成员名，非法输入不会被发出去。
-  assert.match(source, /成员名：\$\{draftMemberName\}（spawn_teammate 用这个名字）/)
+  assert.match(source, /成员名：\$\{draftMemberName\}（subagent 用这个名字）/)
   assert.match(source, /角色 ID 只能用英文小写字母、数字和短横线/)
   assert.match(source, /newId\.trim\(\)\.length > 0 && draftRoleId === ''/)
 })
@@ -56,8 +56,8 @@ test('the detail panel edits the role id under the name field', async () => {
   // 用户 ：常态那行「成员名：…」搬进标题旁边的 ⓘ（键 `roleMemberName`），
   // 框下面只留「非法 / 被占用 / 保存后」三种要当场看见的状态。
   assert.match(source, /已经建好的成员不会跟着改名/)
-  assert.match(source, /info\(\s*'roleMemberName',\s*'成员名：\{member\}（spawn_teammate 用这个名字）/)
-  assert.doesNotMatch(source, /: `成员名：\$\{selectedMemberName\}（spawn_teammate 用这个名字）`/)
+  assert.match(source, /info\(\s*'roleMemberName',\s*'成员名：\{member\}（subagent 用这个名字）/)
+  assert.doesNotMatch(source, /: `成员名：\$\{selectedMemberName\}（subagent 用这个名字）`/)
 
   // 坏 id 不能点保存；改了才发 newId，并且要把选中项切到新 id 上。
   assert.match(source, /disabled: busy \|\| idDraftInvalid \|\| idDraftTaken/)

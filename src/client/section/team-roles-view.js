@@ -180,7 +180,7 @@ function TeamRolesView(vm) {
           { style: draftRoleId === '' ? styles.error : styles.hint },
           draftRoleId === ''
             ? '角色 ID 只能用英文小写字母、数字和短横线（例如 devtest、qa-1）。'
-            : `角色 ID：${draftRoleId} · 成员名：${draftMemberName}（spawn_teammate 用这个名字）`,
+            : `角色 ID：${draftRoleId} · 成员名：${draftMemberName}（subagent 用这个名字）`,
         ),
     h(TeamRolesColumns, vm),
 
