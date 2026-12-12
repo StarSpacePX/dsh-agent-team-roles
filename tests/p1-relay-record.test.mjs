@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { relayWrites } from '../lib/host/relay-record.js'
-import { relayRowsFromEvent, settlementRowsFromEvent } from '../lib/team-messages.js'
+import { relayRowsFromEvent, routeRowsFromEvent, settlementRowsFromEvent } from '../lib/team-messages.js'
 
 const LEAD = { id: 'lead-1', header: {} }
 
@@ -96,4 +96,41 @@ test('另一种运行时抬头（Agent lead sent a message:）也要剥掉', () 
   const rows = relayRowsFromEvent(event, 'fc5a1a3e')
   assert.equal(rows.length, 1)
   assert.equal(rows[0].message.content[0].text, '这是对账消息')
+})
+
+/** 成员会话创建时写 `subagent/descriptor`（seq 1），模型路由就在里面。
+ * 这条事件和消息走同一条消费链路：落成账本 route 行，不另读会话、不存内存。 */
+test('成员会话的 subagent/descriptor 落成账本 route 行', () => {
+  const event = {
+    type: 'subagent/descriptor',
+    seq: 1,
+    time: 1_700_000_000_000,
+    data: {
+      version: 3,
+      mode: 'continuable',
+      provider: 'spawn',
+      label: '待命成员',
+      agentProvider: 'deepseek-account',
+      agentModel: 'deepseek-flash',
+      agentReasoningEffort: 'high',
+    },
+  }
+  const rows = routeRowsFromEvent(event, 'child-1')
+  assert.equal(rows.length, 1)
+  assert.deepEqual(rows[0].route, {
+    memberId: 'child-1',
+    provider: 'deepseek-account',
+    model: 'deepseek-flash',
+    reasoningEffort: 'high',
+  })
+
+  const writes = relayWrites({ id: 'child-1', header: { parentSession: 'lead-1' } }, event)
+  assert.equal(writes.length, 1)
+  assert.ok(writes[0].file.endsWith('lead-1.jsonl'), writes[0].file)
+  assert.equal(writes[0].rows[0].route.memberId, 'child-1')
+})
+
+test('没有模型字段的 descriptor 不写 route 行', () => {
+  const rows = routeRowsFromEvent({ type: 'subagent/descriptor', seq: 1, data: { version: 3, mode: 'continuable' } }, 'child-1')
+  assert.deepEqual(rows, [])
 })
