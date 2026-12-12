@@ -197,6 +197,7 @@ function TeamChatView(props) {
     roster, shown, pending, folded, leadIds, colorOfRow, rosterChipStyle, onLoadOlder, busy,
     leadRows, cycleStart, cycleEnd, range, setRange, selectStyle, setFocusKey,
     pairs, inverted, expanded, togglePair, graphChipStyle, nameById, chipStyle, dotStyle, latestClock,
+    routes: Array.isArray(folded.routes) ? folded.routes : [],
     ordered, order, pickOrder, hoverKey, setHoverKey, fade,
   };
 

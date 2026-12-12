@@ -26,7 +26,15 @@ function TeamChatGraph({ p }) {
     colorOfRow,
     nameById,
     leadIds,
+    routes,
   } = p;
+// 成员模型路由：按成员会话 id 查（账本里 descriptor 消费下来的）。
+  const routeById = new Map((Array.isArray(routes) ? routes : []).map((route) => [String(route.memberId), route]));
+  const routeText = (id) => {
+    const route = routeById.get(String(id));
+    if (route === undefined || typeof route.provider !== 'string' || typeof route.model !== 'string') return '';
+    return `${route.provider}/${route.model}${typeof route.reasoningEffort === 'string' && route.reasoningEffort.length > 0 ? `/${route.reasoningEffort}` : ''}`;
+  };
 // 角色依赖图默认折叠，点标题那一行展开/收起。
   const [collapsed, setCollapsed] = React.useState(true);
   return h(
@@ -149,6 +157,11 @@ function TeamChatGraph({ p }) {
               : `${leftName} → ${rightName} ${pair.rows.length} 条`
 // 两个方向永远都报数字：单向的那一行写 @0 ⇄ @1，不用 → @n / ← @n 的省略写法。
             const countText = `@${outCount} ⇄ @${backCount}`
+            const memberRouteText = [leftId, rightId]
+              .filter((id) => leadIds.has(String(id)) !== true)
+              .map(routeText)
+              .filter((text) => text !== '')
+              .join(' · ')
             return h(
               'div',
               { key: pair.key },
@@ -174,6 +187,10 @@ function TeamChatGraph({ p }) {
                   h('i', { style: dotStyle(colorOfRow(rightId, rightName)) }),
                   rightName,
                 ),
+// 成员这一行用的模型：provider/model/思考强度，直接来自成员会话的 descriptor。
+                memberRouteText === ''
+                  ? null
+                  : h('span', { style: chatStyles.graphRoute, title: '成员当前模型' }, memberRouteText),
               ),
               expanded.has(pair.key)
                 ? h(

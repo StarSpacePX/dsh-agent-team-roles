@@ -402,6 +402,15 @@ const chatStyles = {
   },
 // 消息数去掉 marginLeft: auto 的右靠，落在两个胶囊之间（跟着 graphRow 的 8px 间距走）。
   count: { fontSize: F.sm, opacity: 0.6, fontVariantNumeric: 'tabular-nums' },
+// 行尾的成员模型：靠右对齐，等宽字体，不抢胶囊的视觉重量。
+  graphRoute: {
+    marginLeft: 'auto',
+    flex: '0 0 auto',
+    fontSize: F.xs,
+    opacity: 0.55,
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    whiteSpace: 'nowrap',
+  },
   timeline: {
     display: 'flex',
     flexDirection: 'column',
