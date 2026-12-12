@@ -25,18 +25,16 @@ test('set-bind-members persists a document-level switch the UI can flip', async 
   }, REVIEWER)
 })
 
-/** 开关只决定「创建成员时是否装角色模型」；角色由创建入口按 name 算一次。
- * 返回成员 agent，安装落点就在它的 model.select 记录里。 */
+/** 开关只决定「创建成员时是否写角色模型」；角色预设由创建入口按 name 一直补。
+ * 断言看这次创建实际收到的 spec（harness 记录 lastActivationSpec）。 */
 async function spawnMember(harness, name) {
-  const child = fakeChild(name)
-  await harness.subagents.startActivation({
+  return harness.subagents.startActivation({
     name,
     parent: LEAD_AGENT,
     provider: 'spawn',
-    child,
+    child: fakeChild(name),
     childCtx: {},
   })
-  return child
 }
 
 const REVIEWER_WITH_MODEL = {
@@ -53,34 +51,29 @@ const REVIEWER_WITH_MODEL = {
   ],
 }
 
-function fakeModelServices() {
-  return {
-    llm: {
-      async resolveCallConfig(config) {
-        return { ...config }
-      },
-    },
-  }
-}
-
 test('the document switch turns binding on with no plugin restart', async () => {
   await withPlugin(
     async (harness) => {
       const { routes } = harness
-      const before = await spawnMember(harness, 'reviewer')
-      assert.deepEqual(before.selected, [], 'binding starts off')
+      await spawnMember(harness, 'reviewer')
+      assert.equal('agentOptions' in harness.subagents.lastActivationSpec, false, 'binding starts off')
+      assert.equal(harness.subagents.lastActivationSpec.agentPreset, 'team-reviewer', '预设一直补')
 
       await call(routes, COMMAND_URL, 'POST', { action: 'set-bind-members', enabled: true })
-      const on = await spawnMember(harness, 'reviewer')
-      assert.equal(on.selected.length, 1, 'turning it on installs the role model')
+      await spawnMember(harness, 'reviewer')
+      assert.deepEqual(harness.subagents.lastActivationSpec.agentOptions, {
+        provider: 'deepseek-official',
+        model: 'deepseek-flash',
+        reasoningEffort: 'high',
+      }, 'turning it on writes the role model')
 
       await call(routes, COMMAND_URL, 'POST', { action: 'set-bind-members', enabled: false })
-      const off = await spawnMember(harness, 'reviewer')
-      assert.deepEqual(off.selected, [], 'turning it back off stops new installs')
+      await spawnMember(harness, 'reviewer')
+      assert.equal('agentOptions' in harness.subagents.lastActivationSpec, false, 'turning it back off stops new writes')
     },
     REVIEWER_WITH_MODEL,
     undefined,
-    { agents: true, services: fakeModelServices() },
+    { agents: true },
   )
 })
 
@@ -96,12 +89,12 @@ test('the plugin config forces binding on, and reports itself as the source', as
       const after = await call(routes, STATE_URL)
       assert.equal(after.json.bindMembers, true, 'the config cannot be turned off from the UI')
 
-      const child = await spawnMember(harness, 'reviewer')
-      assert.equal(child.selected.length, 1)
+      await spawnMember(harness, 'reviewer')
+      assert.equal(harness.subagents.lastActivationSpec.agentOptions.provider, 'deepseek-official')
     },
     REVIEWER_WITH_MODEL,
     { bindMembers: true },
-    { agents: true, services: fakeModelServices() },
+    { agents: true },
   )
 })
 

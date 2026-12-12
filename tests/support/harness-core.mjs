@@ -155,6 +155,8 @@ function createHarness(options = {}) {
 // 这里同一形状：交出去的 create 请求带 parentAgent 与 setup，创建窗口才能取到角色。
 // 真 dsh 还会在 create 内部宣告 agent/created（早于 startActivation 返回），这里同样在这个窗口内发。
     startActivation: async (spec) => {
+      // 插件会在调用前改写 spec（补 agentPreset / agentOptions），留一份给用例断言。
+      subagents.lastActivationSpec = spec
       const child = spec?.child
       const sessionId = String(spec?.childId ?? child?.id ?? spec?.name ?? 'session-member')
       if (child !== undefined && child !== null && child.session !== undefined) child.session.id = sessionId
