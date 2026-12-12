@@ -64,26 +64,6 @@ function buildTeamRolesVm(core, drafts, switches) {
     commitSwitches({ tools: { [name]: enabled === true } }, [key]);
     return undefined;
   };
-  const onContextToggle = (inherit) => {
-    const key = 'context:tool-subagent';
-    if (pending.has(key)) return undefined;
-    markPending(key, true);
-    writeDraft(selectedId, {
-      config: { 'tool-subagent': inherit ? { provider: 'fork' } : { provider: null } },
-    });
-    return run(
-      {
-        action: 'set-override',
-        id: selectedId,
-        row: 'tool-subagent',
-        ...(inherit ? { config: { provider: 'fork' } } : { clearConfig: ['provider'] }),
-      },
-      { quiet: true },
-    ).finally(() => {
-      markPending(key, false);
-      writeDraft(selectedId, { config: { 'tool-subagent': undefined } });
-    });
-  };
 // 模型的三个字段一起提交：勾掉「指定」= 三个都空，回到跟随模板。
   const onModelSet = (model) => {
     const key = 'model';
@@ -171,7 +151,6 @@ function buildTeamRolesVm(core, drafts, switches) {
     idDraftTaken,
     newRoleIdPrefix,
     onBulk,
-    onContextToggle,
     onMcpBulk,
     onMcpToggle,
     onModelSet,

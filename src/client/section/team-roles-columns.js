@@ -16,7 +16,7 @@ import { h } from './../react.js';
 import { styles } from './../styles.js';
 
 function TeamRolesColumns(vm) {
-  const { brokenById, busy, clearDirty, commitSkills, deferredIds, description, displayRole, editDraft, idDraft, idDraftChanged, idDraftInvalid, idDraftTaken, name, onBulk, onContextToggle, onMcpBulk, onMcpToggle, onModelSet, onToggle, onToolBulk, onToolGroup, onToolToggle, order, pending, registeredIds, run, selectRole, selected, selectedId, selectedIdDraft, selectedMemberName, setDescription, setIdDraft, setName, setOrder, setSelectedId, newRoleIdPrefix, state } = vm;
+  const { brokenById, busy, clearDirty, commitSkills, deferredIds, description, displayRole, editDraft, idDraft, idDraftChanged, idDraftInvalid, idDraftTaken, name, onBulk, onMcpBulk, onMcpToggle, onModelSet, onToggle, onToolBulk, onToolGroup, onToolToggle, order, pending, registeredIds, run, selectRole, selected, selectedId, selectedIdDraft, selectedMemberName, setDescription, setIdDraft, setName, setOrder, setSelectedId, newRoleIdPrefix, state } = vm;
     return h(
       'div',
       { style: styles.columns },
@@ -208,11 +208,9 @@ function TeamRolesColumns(vm) {
               busy,
               onReset: () => run({ action: 'reset-item', id: selected.id, item: 'agents-md' }),
             }),
-// 是否继承主会话上下文：覆盖模板自带的那一行（delegation/tool-subagent，provider 在 spawn↔fork）。
+// 上下文继承：待升级自定义 fork，当前不可切，只看当前配置。
             h(ContextPanel, {
               role: displayRole,
-              busy: pending.has('context:tool-subagent'),
-              onSet: onContextToggle,
             }),
 // 这个角色跑在哪个模型上：勾上才在预设里加 agent-default-model 行，不勾跟随模板。
             h(ModelPanel, {

@@ -5,7 +5,7 @@ import { describe, note, section } from './../notes.js';
 import { h } from './../react.js';
 import { styles } from './../styles.js';
 
-function ContextPanel({ role, busy, onSet }) {
+function ContextPanel({ role }) {
   const row = role.rows.find((item) => item.id === 'tool-subagent');
   if (row === undefined) {
     return h(
@@ -28,23 +28,19 @@ function ContextPanel({ role, busy, onSet }) {
     { style: styles.field },
     section(
       '上下文继承主会话',
-      inherit ? 'contextOn' : 'contextOff',
+      'contextPending',
       note(
+        describe('contextPending', '待升级自定义 fork：成员暂时不能继承主会话上下文，这个开关不可用。'),
         describe(
-          inherit ? 'contextOn' : 'contextOff',
-          inherit
-            ? '开：委派走 fork provider —— 成员带上本会话已结束轮次的上下文。'
-            : '关：委派走 spawn provider —— 成员是全新 Agent，零继承。',
+          'contextReason',
+          '官方 fork 复制的是父会话已完成的轮次历史，并且不允许成员使用自己的 Agent 预设（角色会失效），所以先关掉。',
         ),
-        describe(
-          'contextProvider',
-          '（改的是模板里已有的 delegation/tool-subagent 行的 provider：{provider}；工具名不变，还是 subagent）',
-          { provider },
-        ),
-        describe(
-          'contextOtherTool',
-          '这个角色的 subagent_fork 工具不受影响，模型需要时仍可自己选；这里只决定默认那个 subagent 的继承方式。',
-        ),
+        inherit
+          ? describe(
+              'contextLegacyFork',
+              '这个角色当前仍配着 fork（历史配置）：新建它的成员会被宿主拒绝，把 provider 改回 spawn 才能用。',
+            )
+          : describe('contextSpawn', '当前是 spawn：成员是全新 Agent，零继承。'),
       ),
     ),
     h(
@@ -52,12 +48,9 @@ function ContextPanel({ role, busy, onSet }) {
       { style: styles.row },
       h('input', {
         type: 'checkbox',
-        disabled: busy,
+        disabled: true,
         checked: inherit,
-        title: inherit
-          ? '这个角色派出的成员继承本会话已完成的对话'
-          : '这个角色派出的成员全新开始，零上下文继承',
-        onChange: (event) => onSet(event.target.checked),
+        title: '待升级自定义 fork，暂不可用',
       }),
       h('span', null, '成员继承主会话上下文'),
     ),
