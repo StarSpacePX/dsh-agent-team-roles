@@ -9,20 +9,14 @@ import { firstLine } from './markdown-style.js';
 
 function TeamChatGraph({ p }) {
   const {
-    leadRows,
-    cycleStart,
-    cycleEnd,
-    range,
-    setRange,
-    selectStyle,
-    setFocusKey,
+    anchorRows, cycleStart, cycleEnd, range, setRange, selectStyle, setFocusKey,
+    memberFilter, setMemberFilter, memberOptions,
     pairs,
     inverted,
     expanded,
     togglePair,
     graphChipStyle,
     dotStyle,
-    latestClock,
     colorOfRow,
     nameById,
     leadIds,
@@ -65,7 +59,7 @@ function TeamChatGraph({ p }) {
       : h(
           React.Fragment,
           null,
-          leadRows.length > 1
+          anchorRows.length > 1
       ? h(
           'div',
           { style: chatStyles.controls },
@@ -83,7 +77,7 @@ function TeamChatGraph({ p }) {
                   endId: range !== null && range.endId ? range.endId : '',
                 }),
             },
-            leadRows.map((row) =>
+            anchorRows.map((row) =>
               h(
                 'option',
                 { key: `start:${row.message.id}`, value: String(row.message.id) },
@@ -97,7 +91,7 @@ function TeamChatGraph({ p }) {
             'select',
             {
               style: selectStyle('end'),
-              value: range !== null && range.endId ? String(range.endId) : '',
+              value: cycleEnd === undefined ? '' : String(cycleEnd.message.id),
               onFocus: () => setFocusKey('end'),
               onBlur: () => setFocusKey(null),
               onChange: (event) =>
@@ -106,21 +100,42 @@ function TeamChatGraph({ p }) {
                   endId: event.target.value,
                 }),
             },
-            [h('option', { key: 'end:latest', value: '' }, latestClock ?? '最新')].concat(
-              leadRows.map((row) =>
-                h(
-                  'option',
-                  { key: `end:${row.message.id}`, value: String(row.message.id) },
-                  formatClock(row.time),
-                ),
+            anchorRows.map((row) =>
+              h(
+                'option',
+                { key: `end:${row.message.id}`, value: String(row.message.id) },
+                formatClock(row.time),
               ),
             ),
           ),
-          range === null
+// 角色筛选：只显示这个成员参与的往来，和时间区间共同生效。
+          h(
+            'select',
+            {
+              style: selectStyle('member'),
+              value: memberFilter,
+              onFocus: () => setFocusKey('member'),
+              onBlur: () => setFocusKey(null),
+              onChange: (event) => setMemberFilter(event.target.value),
+            },
+            [h('option', { key: 'member:all', value: '' }, '全部角色')].concat(
+              memberOptions.map((option) =>
+                h('option', { key: `member:${option.id}`, value: option.id }, option.name),
+              ),
+            ),
+          ),
+          range === null && memberFilter === ''
             ? null
             : h(
                 'button',
-                { type: 'button', style: styles.button, onClick: () => setRange(null) },
+                {
+                  type: 'button',
+                  style: styles.button,
+                  onClick: () => {
+                    setRange(null);
+                    setMemberFilter('');
+                  },
+                },
                 '恢复默认',
               ),
         )

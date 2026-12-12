@@ -5,7 +5,6 @@ import { React, h } from './../react.js';
 import { chatStyles } from './../styles.js';
 import { chat, T, withAlpha } from './../tokens.js';
 import { useRoleColors } from './colors.js';
-import { formatClock } from './fold.js';
 import { foldPairs, useTeamStream } from './hooks.js';
 import { useOrder } from './order.js';
 import { MARKDOWN_CSS, resetHostScroll } from './markdown-style.js';
@@ -20,6 +19,8 @@ function TeamChatView(props) {
   const [busy, setBusy] = React.useState(false);
   const [expanded, setExpanded] = React.useState(() => new Set());
   const [range, setRange] = React.useState(null);
+// 角色筛选：'' = 全部角色；否则只看这个成员参与的往来（它发出的、发给它的）。
+  const [memberFilter, setMemberFilter] = React.useState('');
   const [order, pickOrder] = useOrder();
 // 角色颜色来自 /state 的角色表（角色自己 role.json 里那个 color）。
   const roleColors = useRoleColors();
@@ -102,25 +103,43 @@ function TeamChatView(props) {
   );
 
 // 默认周期 = 第一条消息 → 最新一条消息，这样页面上看到的是完整历史。
-// 早先默认起点是「第一个 Lead @」，会把 Lead 第一次发言之前的成员消息（比如自动回传）藏掉。
-// 两个 @ 选择器只能点名 Lead @ 点，「最新」因此是它自己的空选项值。
-  const leadRows = messages.filter((row) => leadIds.has(String(row.message.senderId)));
+// 周期筛选的锚点是**所有消息**，不是只 Lead 的 @：Lead 一次没发过（没有任务投递记录）
+// 时也要能按时间收窄消息流，不能因为「Lead 没说过话」就整条筛选条消失。
+  const anchorRows = messages;
   const latest = messages[messages.length - 1];
   const boundRow = (messageId, fallback) =>
     messageId === undefined || messageId === null || messageId === ''
       ? fallback
-      : leadRows.find((row) => row.message.id === messageId) ?? fallback;
+      : anchorRows.find((row) => row.message.id === messageId) ?? fallback;
   const cycleStart = boundRow(range === null ? undefined : range.startId, messages[0]);
-  const cycleEnd = boundRow(range === null ? undefined : range.endId, latest ?? leadRows[leadRows.length - 1]);
-// 结束下拉的「最新」项也只显示时间：项名就是这个周期的终点（默认 = 最后一条消息）。
-  const latestClock = latest === undefined ? null : formatClock(latest.time);
+  const cycleEnd = boundRow(range === null ? undefined : range.endId, latest);
 // 范围用 time 不用 seq：转达消息来自不同会话，seq 是各自会话的计数器，不可比。
   const startAt = cycleStart === undefined ? Number.NEGATIVE_INFINITY : cycleStart.time;
   const endAt = cycleEnd === undefined ? Number.POSITIVE_INFINITY : cycleEnd.time;
 // 两个 @ 选择器互相独立，「起点晚于终点」可达；那一段确实为空，要明说，
 // 而不是渲染成看起来整个会话都没消息的空白页签。
   const inverted = Number.isFinite(startAt) && Number.isFinite(endAt) && startAt > endAt;
-  const shown = inverted ? [] : messages.filter((row) => row.time >= startAt && row.time <= endAt);
+  const timeShown = inverted ? [] : messages.filter((row) => row.time >= startAt && row.time <= endAt);
+// 角色筛选和时间区间共同生效：先按时间收窄，再只看这个成员参与的往来。
+  const shown =
+    memberFilter === ''
+      ? timeShown
+      : timeShown.filter(
+          (row) =>
+            String(row.message.senderId) === memberFilter || String(row.message.targetId) === memberFilter,
+        );
+// 角色下拉的候选：消息里出现过的成员（Lead 除外），按名字排。
+  const memberOptions = React.useMemo(() => {
+    const byId = new Map();
+    for (const row of messages) {
+      for (const raw of [row.message.senderId, row.message.targetId]) {
+        const id = String(raw);
+        if (leadIds.has(id) || byId.has(id)) continue;
+        byId.set(id, nameById.get(id) ?? id);
+      }
+    }
+    return [...byId].map(([id, name]) => ({ id, name })).sort((left, right) => left.name.localeCompare(right.name));
+  }, [messages, nameById, leadIds]);
 // 只改渲染顺序：统计、@ 配对、翻页仍按时间正序处理 shown。
   const newestFirst = order !== 'asc';
   const ordered = newestFirst ? [...shown].reverse() : shown;
@@ -195,8 +214,9 @@ function TeamChatView(props) {
 // 算出来的值打包成 p 交给四段渲染模块，各模块内部再解构回原名；搬过去的渲染代码不改。
   const p = {
     roster, shown, pending, folded, leadIds, colorOfRow, rosterChipStyle, onLoadOlder, busy,
-    leadRows, cycleStart, cycleEnd, range, setRange, selectStyle, setFocusKey,
-    pairs, inverted, expanded, togglePair, graphChipStyle, nameById, chipStyle, dotStyle, latestClock,
+    anchorRows, cycleStart, cycleEnd, range, setRange, selectStyle, setFocusKey,
+    memberFilter, setMemberFilter, memberOptions,
+    pairs, inverted, expanded, togglePair, graphChipStyle, nameById, chipStyle, dotStyle,
     routes: Array.isArray(folded.routes) ? folded.routes : [],
     ordered, order, pickOrder, hoverKey, setHoverKey, fade,
   };
