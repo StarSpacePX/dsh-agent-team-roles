@@ -191,37 +191,4 @@ test('re-syncing unchanged roles does not re-mount them', async () => {
   })
 })
 
-test('a member creation mounts the deferred role before selecting it', async () => {
-// 写一次会改组合的配置（技能隐藏名单不进组合，不产生待挂载状态），不等待后台重建。
-  await withHome(async (home) => {
-    await withPlugin(
-      async (harness) => {
-        const { routes, registryState, selected } = harness
-        // 改一次配置但不等待重建，让这个角色的挂载落后于 JSON。
-        const write = await call(
-          routes,
-          COMMAND_URL,
-          'POST',
-          { action: 'set-mode', id: 'team-reviewer', mode: 'minimal' },
-          undefined,
-          { nowait: true },
-        )
-        assert.deepEqual(write.json.result.deferred, ['team-reviewer'])
-        const registers = registryState.registerCalls
-
-// 创建窗口里必须先把它挂上：注册表的 retain() 对未登记的 id 抛 agent-preset/not-found，整条成员创建都会回滚。
-        await createMember(harness, { child: fakeChild('reviewer') })
-        assert.ok(registryState.registerCalls > registers, '创建窗口按需挂载了这个角色')
-        assert.deepEqual(selected.map((entry) => entry.preset), ['team-reviewer'])
-
-        const state = await call(routes, STATE_URL)
-        assert.deepEqual(state.json.deferred, [], '按需挂载之后就不再是待挂载状态')
-      },
-      REVIEWER,
-      { bindMembers: true, home },
-      { agents: true },
-    )
-  })
-})
-
 //#endregion

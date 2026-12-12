@@ -6,40 +6,36 @@ import { definitionOf, STATE_URL, COMMAND_URL } from '../support/plugin-fixtures
 import { applyMemberModel, hasModel } from '../../lib/host/member-model.js'
 
 /** 最小宿主状态：只放 member-model 需要的那几个服务。 */
-function fakeHost({ supports = true } = {}) {
+function fakeHost({ llm = true } = {}) {
   const installed = []
-  const warned = []
   const host = {
-    logger: { info: () => {}, warn: (line) => warned.push(String(line)), error: () => {} },
-    llm: {
-      async resolveCallConfig(config) {
-        return {
-          ...config,
-          ...(config.reasoningEffort === undefined ? {} : { reasoningEffort: config.reasoningEffort }),
+    logger: { info: () => {}, warn: () => {}, error: () => {} },
+    llm: llm
+      ? {
+          async resolveCallConfig(config) {
+            return {
+              ...config,
+              ...(config.reasoningEffort === undefined ? {} : { reasoningEffort: config.reasoningEffort }),
+            }
+          },
         }
-      },
-    },
-    ctx: {
-      get(name) {
-        if (name !== 'sessionController') return undefined
-        if (!supports) return {}
-        return { agents: { selectForNextRequest: (agent, selection) => installed.push({ agent, selection }) } }
-      },
-    },
+      : null,
   }
-  return { host, installed, warned }
+  /** 成员 agent：安装落点就是 AgentModel.select。 */
+  const agent = (id) => ({ session: { id }, model: { select: (selection) => installed.push({ id, selection }) } })
+  return { host, agent, installed }
 }
 
 test('a role without a model leaves the member alone', async () => {
-  const { host, installed } = fakeHost()
+  const { host, agent, installed } = fakeHost()
   assert.equal(hasModel({ model: { provider: '', model: '' } }), false)
-  assert.equal(await applyMemberModel(host, { session: { id: 's1' } }, { id: 'team-a', model: {} }), false)
+  assert.equal(await applyMemberModel(host, agent('s1'), { id: 'team-a', model: {} }), false)
   assert.equal(installed.length, 0)
 })
 
 test('a configured role installs one selection with the three fields', async () => {
-  const { host, installed } = fakeHost()
-  const applied = await applyMemberModel(host, { session: { id: 's1' } }, {
+  const { host, agent, installed } = fakeHost()
+  const applied = await applyMemberModel(host, agent('s1'), {
     id: 'team-a',
     model: { provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'high' },
   })
@@ -52,23 +48,36 @@ test('a configured role installs one selection with the three fields', async () 
 })
 
 test('an empty effort is not sent as a field', async () => {
-  const { host, installed } = fakeHost()
-  await applyMemberModel(host, { session: { id: 's2' } }, {
+  const { host, agent, installed } = fakeHost()
+  await applyMemberModel(host, agent('s2'), {
     id: 'team-b',
     model: { provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: '' },
   })
   assert.equal('reasoningEffort' in installed[0].selection, false)
 })
 
-test('a deployment without sessionController.agents warns instead of throwing', async () => {
-  const { host, installed, warned } = fakeHost({ supports: false })
-  const applied = await applyMemberModel(host, { session: { id: 's3' } }, {
-    id: 'team-c',
-    model: { provider: 'deepseek-official', model: 'deepseek-flash' },
-  })
-  assert.equal(applied, false)
+test('an agent without model.select throws instead of silently skipping', async () => {
+  const { host, installed } = fakeHost()
+  await assert.rejects(
+    applyMemberModel(host, { session: { id: 's3' } }, {
+      id: 'team-c',
+      model: { provider: 'deepseek-official', model: 'deepseek-flash' },
+    }),
+    /model\.select/,
+  )
   assert.equal(installed.length, 0)
-  assert.equal(warned.length, 1)
+})
+
+test('a deployment without the llm service throws instead of silently skipping', async () => {
+  const { host, agent, installed } = fakeHost({ llm: false })
+  await assert.rejects(
+    applyMemberModel(host, agent('s3'), {
+      id: 'team-c',
+      model: { provider: 'deepseek-official', model: 'deepseek-flash' },
+    }),
+    /resolveCallConfig/,
+  )
+  assert.equal(installed.length, 0)
 })
 
 test('set-model writes the three fields and the preset stays free of model rows', async () => {

@@ -7,8 +7,17 @@ import os from 'node:os'
 import path from 'node:path'
 
 export function fakeChild(label, header = { parentSession: 'session-lead', origin: 'subagent' }, events) {
+  // 成员角色模型装到 agent.model.select 上（AgentModel.select 的真实接口）。
+  const selected = []
+  const model = {
+    select(selection) {
+      selected.push(selection)
+    },
+  }
   return {
     id: 'session-member',
+    model,
+    selected,
     session: {
       header,
 // 真回包形状：对过本机 42 份子会话日志（{ version: 3, mode, provider: 'spawn', label, … }）。

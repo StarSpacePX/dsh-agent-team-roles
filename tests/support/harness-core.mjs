@@ -151,6 +151,27 @@ function createHarness(options = {}) {
       })
       return receipt.id
     },
+// 成员创建入口：真 dsh 在 startActivation 内部调 agents.create/resume，插件就是在这一层按 spec.name 算角色。
+// 这里同一形状：交出去的 create 请求带 parentAgent 与 setup，创建窗口才能取到角色。
+// 真 dsh 还会在 create 内部宣告 agent/created（早于 startActivation 返回），这里同样在这个窗口内发。
+    startActivation: async (spec) => {
+      const child = spec?.child
+      const sessionId = String(spec?.childId ?? child?.id ?? spec?.name ?? 'session-member')
+      if (child !== undefined && child !== null && child.session !== undefined) child.session.id = sessionId
+      const request = {
+        sessionId,
+        parentAgent: spec?.parent,
+        child,
+        childCtx: spec?.childCtx ?? {},
+        setup: spec?.setup,
+      }
+      await agents.create(request)
+      await emit('agent/created', {
+        agent: child ?? { id: sessionId, session: { id: sessionId, header: { parentSession: 'lead' } } },
+        source: 'fresh',
+      })
+      return { name: spec?.name, childId: sessionId, agent: child }
+    },
   }
   /** `rows` 里的成员 → 伪 live agent。同一 id 复用同一个对象（身份比较靠它），
    * 但状态与模型每次按当前行刷新：测试会原地改 rows。 */
@@ -194,13 +215,17 @@ function createHarness(options = {}) {
   if (!omitted.has('agentPresets')) services.agentPresets = agentPresets
   if (!omitted.has('webServer')) services.webServer = webServer
   if (options.pluginManager !== undefined) services.pluginManager = options.pluginManager
+// 只有 agents：创建窗口照样装上，且成员创建入口（subagents.startActivation）与真部署一样在。
+  if (options.agents === true) {
+    services.agents = agents
+    services.subagents = subagents
+  }
+// 只有 agentTeams：任务板 + 成员树；创建入口同样要有。
   if (options.agentTeams === true) {
     services.agentTeams = agentTeams
     services.subagents = subagents
     services.agents = agents
   }
-// 只有 agents：创建窗口照样装上，但没有 Agent Teams 就没有成员名册，label 是唯一剩下的键。
-  if (options.agents === true) services.agents = agents
 // 根工具注册表，只有测插件可见性面板的用例伪造；没有它 readToolGate() 报告服务缺失，跟没加载 tools 行的 profile 一样。
   if (options.tools !== undefined) services.tools = options.tools
 // 名册互斥靠 dsh-arbiter 的 arbiterWorkspace 服务（dir() 同步给工作区目录）。默认给 dsh-arbiter 的默认工作区；arbiterWorkspaceDir: null 模拟服务缺席，那时只靠 <homedir>\Desktop\dsh-arbiter 兜底。
