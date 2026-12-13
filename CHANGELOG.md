@@ -2,6 +2,10 @@
 
 按版本记改动，格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号照 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [4.0.3] - 2026-12-13
+
+- 兼容 0.3.0-rc.1。
+
 ## [4.0.2] - 2026-12-13
 
 - 修复自选模型BUG。
