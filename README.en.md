@@ -12,6 +12,8 @@ preset, plus two session tabs — "Roles" for settings and "Chat" for the team m
 sessions and team Lead-created members both start from a role card and are assembled as it end to
 end. It only extends public interfaces; not a byte of dsh itself is patched.
 
+![New session: pick a member (role) and the session is assembled as that role](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/new-session.png)
+
 ![Chat tab: member states, the role dependency graph, the team message flow](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/chat.png)
 
 ![Role settings: capability switches and a per-role model](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/roles.png)

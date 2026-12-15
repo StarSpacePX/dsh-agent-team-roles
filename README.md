@@ -11,6 +11,8 @@ kind: "package-reference"
 再加两个会话页签：「角色」配置页与「群聊」；新建会话、团队 Lead 创建成员都从角色卡片出发，整套按那张卡片来。
 只延伸官方接口，不改 dsh 一个字节。
 
+![新建会话：先选成员（角色），整套按该角色配置创建](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/new-session.png)
+
 ![会话页签「群聊」：成员状态、角色依赖图、全员消息](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/chat.png)
 
 ![角色配置页：能力行开关、按角色指定模型](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/roles.png)
