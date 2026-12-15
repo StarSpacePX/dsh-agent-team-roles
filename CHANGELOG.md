@@ -2,6 +2,10 @@
 
 按版本记改动，格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号照 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [4.0.5] - 2026-12-15
+
+- 修复自定义 agents.md 失效 BUG。
+
 ## [4.0.4] - 2026-12-13
 
 - 兼容 3.0 工具变更。

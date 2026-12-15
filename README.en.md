@@ -22,6 +22,7 @@ extends public interfaces; not a byte of dsh itself is patched.
 | A role is a preset | Each role registers as its own preset, listed next to the built-in `standard` / `cordis` / `ptc` / `minimal` |
 | Switch-based settings | Filter, "only rows this role changed", whole-category tri-state switches, collapsible groups; one gesture becomes one batched request |
 | Reference, never invent | A role's capability rows come from the presets the deployment has **right now**; a role only flips switches on existing rows |
+| Per-role AGENTS.md | The role's own copy replaces the global prompt while the project chain still loads; a dedicated plugin-page switch picks the bundled loader or the official row |
 | Skills per role | Skill rows and their order are stored per role and assembled on the host side once |
 | Model per role | Each role can set its own provider / model / reasoning effort; leave empty to follow the template |
 | MCP switches | Off means that role's agent cannot see that MCP server's tools (a visibility filter, not another connection) |

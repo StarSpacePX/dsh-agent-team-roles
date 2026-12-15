@@ -470,6 +470,27 @@ test('buildDefinition wires the role directory into the composed preset', async 
   assert.equal(bare.plugins.find((plugin) => plugin.id === 'agent-instructions').config.dshHome, undefined)
 })
 
+test('instructionsModule points the instruction row at our copied loader', async () => {
+  const template = await loadTemplate()
+  const role = createRole('team-architect', '架构师', template)
+  const home = 'C:\\roles\\team-architect'
+
+  const definition = buildDefinition(role, template, 'win32', {
+    dirOf: () => home,
+    instructionsModule: 'dsh-agent-team-roles/agent-instructions',
+  })
+  const row = definition.plugins.find((plugin) => plugin.id === 'agent-instructions')
+  assert.equal(row.name, 'dsh-agent-team-roles/agent-instructions')
+  assert.equal(row.config.dshHome, home)
+
+  // 不给模块名时保持官方行：插件页开关走的就是这条。
+  const official = buildDefinition(role, template, 'win32', { dirOf: () => home })
+  assert.equal(
+    official.plugins.find((plugin) => plugin.id === 'agent-instructions').name,
+    '@deepseek-ai/dsh-agent-instructions',
+  )
+})
+
 test('the context switch moves the shipped delegation row between providers', async () => {
   const template = await loadTemplate()
   const role = createRole('team-architect', '架构师', template)
