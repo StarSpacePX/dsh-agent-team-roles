@@ -4,12 +4,16 @@
 import { TeamChatView } from './chat/view.js';
 import { chatTab } from './entries.js';
 import { command, fetchArbiterWorkspace, fetchState, setStateSession } from './net.js';
+import { installNewSessionPicker } from './new-session/index.js';
 import { TeamRolesSection } from './section/team-roles.js';
 
 const name = 'dsh-agent-team-roles';
 const inject = ['slots', 'sessions'];
 
 function apply(ctx) {
+// 新建会话先弹成员候选：只替换客户端「点新建」这一个动作，不监听会话、不改会话内任何行为。
+  installNewSessionPicker(ctx);
+
 /** 草稿/页签所在的会话 → 它所属团队的 Lead：会话快照里 subagent.address.parentSessionId，没有就是自己。 */
   const leadIdOf = (sessionId) => {
     try {

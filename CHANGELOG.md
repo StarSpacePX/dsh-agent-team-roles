@@ -2,6 +2,12 @@
 
 按版本记改动，格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号照 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [5.0.0] - 2026-12-15
+
+### 新增
+
+- 新增自定义新建会话：点「新建会话」先弹成员候选（角色配置里的成员 + 「默认」），选中的角色整套装配这个新会话——预设、模型、技能、MCP / 工具开关、角色 `AGENTS.md` 一次带上；作为第三个子插件 `dsh-agent-team-roles-new-session` 独立开关，关掉即恢复官方原样。只在创建那一刻生效，会话内操作不受影响。
+
 ## [4.0.5] - 2026-12-15
 
 - 修复自定义 agents.md 失效 BUG。

@@ -1,5 +1,5 @@
 ---
-description: "One role preset per agent-team member for dsh, plus a role settings tab and a read-only team chat tab."
+description: "A role system for dsh — stay in control of every session: visually define role cards (AGENTS.md, model, tools, skills, MCP); new sessions and team Lead-created members both come from predefined role cards, with a minimal group chat that keeps every message clear."
 kind: "package-reference"
 ---
 
@@ -7,9 +7,10 @@ kind: "package-reference"
 
 # dsh-agent-team-roles
 
-Give every member of a dsh agent team its own **role**: each role is a separate, selectable agent
-preset, plus two session tabs — "Roles" for settings and "Chat" for the team message flow. It only
-extends public interfaces; not a byte of dsh itself is patched.
+Define a set of **role cards** for dsh agent teams: each card is a separate, selectable agent
+preset, plus two session tabs — "Roles" for settings and "Chat" for the team message flow. New
+sessions and team Lead-created members both start from a role card and are assembled as it end to
+end. It only extends public interfaces; not a byte of dsh itself is patched.
 
 ![Chat tab: member states, the role dependency graph, the team message flow](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/chat.png)
 
@@ -29,6 +30,7 @@ extends public interfaces; not a byte of dsh itself is patched.
 | Team switch and member binding | `set-team` starts the team runtime; `bindMembers` binds a new member to the role of the same name |
 | "Chat" tab | One message flow across the whole team without switching sessions; read-only projection, no external database |
 | `@member` dispatch | The Lead sees every member; `@name` delivers straight to that member; task-board changes wake the Lead |
+| Member picker for new sessions | New Session first opens the role's member candidates (+ "Default"); picking one assembles the new session as that role — preset, model, skills, MCP/tool switches and the role's `AGENTS.md`; a third sub-plugin with its own switch |
 
 ## Install
 
@@ -61,6 +63,8 @@ code.
 3. Click "**New role**". It starts from the deployment's current preset; use the capability table to
    switch tools / skills / MCP. Role ids get the `team-` prefix by default.
 4. Assign that preset to a member. The "Chat" tab then shows the team message flow.
+5. Click "New session": pick a member to assemble the session as that role, or "Use default" to keep
+   the official behavior; cancelling creates nothing.
 
 ## Configuration
 

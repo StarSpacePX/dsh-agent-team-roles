@@ -1,5 +1,5 @@
 ---
-description: "给 dsh 的 agent team 每个成员原生适配角色 preset，并在会话页签栏提供角色配置页与团队群聊。"
+description: "dsh 的角色系统，自由掌控每一个会话：全方位可视化自定义角色卡片（AGENTS.md / 模型 / 工具 / 技能 / MCP）；新建会话、团队 Lead 创建成员都来自预定义的角色卡片；自带极简群聊，成员消息一目了然。"
 kind: "package-reference"
 ---
 
@@ -7,8 +7,9 @@ kind: "package-reference"
 
 [English](README.en.md) · 中文
 
-给 dsh 的 agent team 的每个成员定义一个**角色**：每个角色是一枚独立可选的 agent preset，
-再加两个会话页签：「角色」配置页与「群聊」。只延伸官方接口，不改 dsh 一个字节。
+给 dsh 的 agent team 定义一套**角色卡片**：每张卡片是一枚独立可选的 agent preset（文档里简称「角色」），
+再加两个会话页签：「角色」配置页与「群聊」；新建会话、团队 Lead 创建成员都从角色卡片出发，整套按那张卡片来。
+只延伸官方接口，不改 dsh 一个字节。
 
 ![会话页签「群聊」：成员状态、角色依赖图、全员消息](https://raw.githubusercontent.com/StarSpacePX/dsh-agent-team-roles/main/docs/screenshots/chat.png)
 
@@ -28,6 +29,7 @@ kind: "package-reference"
 | 启用团队与成员绑定 | `set-team` 打开团队运行时，`bindMembers` 把新建成员绑到同名角色 |
 | 会话页签「群聊」 | 不切会话聚合全员消息流，只读投影，不依赖任何外部数据库 |
 | `@成员` 派发 | Lead 看到全部成员，`@名字` 直接投递；任务板变化会唤醒 Lead |
+| 新建会话选成员 | 点新建先弹成员候选（角色配置里的成员 + 「默认」）；选中的角色把预设、模型、技能、MCP 与工具开关、角色 `AGENTS.md` 整套带进新会话；第三个子插件独立开关 |
 
 ## 安装
 
@@ -56,6 +58,7 @@ dsh plugin --profile web add link:D:/path/to/dsh-agent-team-roles
    两步都会如实回报「已生效」或「已保存，重启 dsh 后生效」。
 3. 「新建角色」：它默认以部署当前的预设为底，在能力行表里开关工具 / MCP，在技能页签按角色隐藏技能。角色 id 默认带 `team-` 前缀。
 4. 把这个 preset 选给一个成员；之后在「群聊」页签看全员消息流。
+5. 点「新建会话」→ 弹成员候选：选一个角色，新会话整套按该角色配置创建；选「使用默认」走官方原样，取消则不建。
 
 ## 配置
 

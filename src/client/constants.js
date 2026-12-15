@@ -12,6 +12,10 @@ const ARBITER_STATE_URL = '/dsh-arbiter/state';
 const TEAM_LOG_URL = '/api/dsh-agent-team-roles/team-log';
 /** 群聊页唯一的数据通道：SSE，连上给快照、之后推增量。页面不再订阅会话 eventSource。 */
 const TEAM_EVENTS_URL = '/api/dsh-agent-team-roles/events';
+/** 新建会话成员候选：GET 读角色成员候选、POST 按选中的角色整套建会话（第三子插件）。 */
+const NEW_SESSION_URL = '/api/dsh-agent-team-roles/new-session';
+/** 角色会话创建出来之后，等它出现在会话列表里的上限：超时说明宿主没把新会话发到客户端，明确报错。 */
+const SESSION_APPEAR_TIMEOUT_MS = 10000;
 /** 一串开关点击攒多久再合成一条 set-switches：够合并连点五行，短到没人察觉（点下去时勾选框已经动了）。 */
 const SWITCH_BURST_MS = 120;
 /** 技能块用同一个 120ms 窗口：技能也是「一次手势 = 一条请求」，共用同一节奏。 */
@@ -57,4 +61,4 @@ const SKILL_SOURCE_LABEL = {
   runtime: '运行时',
 };
 
-export { STATE_URL, COMMAND_URL, ARBITER_STATE_URL, TEAM_LOG_URL, TEAM_EVENTS_URL, SWITCH_BURST_MS, SKILL_BURST_MS, ERROR_TTL_MS, nakedMemberName, REQUEST_TIMEOUT_MS, GET_ATTEMPTS, RETRY_BACKOFF_MS, CATEGORY_ORDER, CATEGORY_LABEL, SKILL_SOURCE_LABEL };
+export { STATE_URL, COMMAND_URL, ARBITER_STATE_URL, TEAM_LOG_URL, TEAM_EVENTS_URL, NEW_SESSION_URL, SESSION_APPEAR_TIMEOUT_MS, SWITCH_BURST_MS, SKILL_BURST_MS, ERROR_TTL_MS, nakedMemberName, REQUEST_TIMEOUT_MS, GET_ATTEMPTS, RETRY_BACKOFF_MS, CATEGORY_ORDER, CATEGORY_LABEL, SKILL_SOURCE_LABEL };

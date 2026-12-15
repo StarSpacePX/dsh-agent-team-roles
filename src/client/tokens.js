@@ -89,6 +89,14 @@ const T = {
     fontSize: FONT.sm,
     cursor: 'pointer',
   },
+  // 新建会话选成员弹窗：遮罩/面/阴影/圆角照官方 Modal 的令牌；颜色只在这里定义。
+  dialog: {
+    overlay: token('alias-bg-mask-1', 'rgba(0, 0, 0, 0.45)'),
+    surface: token('alias-bg-layer-2'),
+    shadow: token('elevation-prominent', '0 12px 40px rgba(0, 0, 0, 0.25)'),
+    radius: token('radius-panel', '12px'),
+    width: 380,
+  },
 };
 
 /** 自绘下拉框的箭头（内嵌 svg）：appearance:none 之后原生箭头会消失，靠这张图补回来。

@@ -22,3 +22,7 @@
     # 关 → 角色预设保持官方 agent-instructions 行。本行自身不加载任何指令。
     - id: dsh-agent-team-roles-instructions
       name: dsh-agent-team-roles/instructions-switch
+    # 新建会话先弹成员候选（第三个子插件）：开 → 点新建先选成员，选中的角色整套装配新会话；
+    # 关 → 该行不加载、接口不存在，客户端自动走官方原样。
+    - id: dsh-agent-team-roles-new-session
+      name: dsh-agent-team-roles/new-session-member
