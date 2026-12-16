@@ -150,7 +150,10 @@ function SkillsPanel({ role, skills, pending, onSet, needle = '', onlyChanged = 
                   'div',
                   {
                     key: skill.name,
-                    style: styles.child,
+                    style: {
+                      ...styles.child,
+                      ...(chosen.has(skill.name) ? null : styles.lineOverride),
+                    },
                     title: [skill.name, skill.description || '', skillDir(skill)].filter((part) => typeof part === 'string' && part.length > 0).join(' — '),
                   },
                   h(

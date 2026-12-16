@@ -103,7 +103,10 @@ function McpPanel({ role, mcp, pending, onToggle, onBulk, needle = '', onlyChang
                   'div',
                   {
                     key: service.serverName,
-                    style: styles.child,
+                    style: {
+                      ...styles.child,
+                      ...(deny.has(service.serverName) ? styles.lineOverride : null),
+                    },
                     title: [
                       service.serverName,
                       service.label || '',

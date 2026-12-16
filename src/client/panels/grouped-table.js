@@ -100,9 +100,9 @@ function GroupedTable({
       '能力行',
       'rows',
       `这一列的行整体来自部署的 {mode} 模式模板（插件在构建时抽的快照，运行时只引用它）。
-每一行右边的勾选开关是「这个角色是否启用这一行」；改过的行左侧会有一条竖线。
+每一行右边的勾选开关是「这个角色是否启用这一行」；未勾选的行左侧会有一条竖线。
 分组行（例如 persistent-shell）可以整组开关；组声明了 isolate 时那一行会标出来 —— 它只影响服务落在哪个 realm，不影响开关。
-平台门控已按 {platform} 解析。勾选框显示的是勾选即启用；左侧竖线表示该行被角色覆盖过。
+平台门控已按 {platform} 解析。勾选框显示的是勾选即启用；左侧竖线表示这一行没勾（关掉）。
 表里就是这个角色当前模式（见上面「模式」）的全部行；MCP 开关在角色详情里单独列出，因为四个模式里都没有这类行，它由连接器的连接生成。`,
       { mode: modeTitle },
     ),
@@ -211,7 +211,7 @@ function GroupedTable({
 // 这里不按 row.parent 再分层：那张表按 row.path 平铺、按类别分组，父亲行在「分组」那一类里
 // 看不见，缩进什么都说明不了；层级信息 row.path 本身已经写全了。
                 ...styles.child,
-                ...(row.hasOverride ? styles.lineOverride : null),
+                ...(effective(row) ? null : styles.lineOverride),
               },
             },
             h(

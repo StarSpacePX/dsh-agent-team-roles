@@ -71,7 +71,10 @@ function PluginsPanel({
       'div',
       {
         key: `tool:${tool.name}`,
-        style: styles.child,
+        style: {
+          ...styles.child,
+          ...(deny.has(tool.name) ? styles.lineOverride : null),
+        },
         title: [tool.name, tool.description || '']
           .filter((part) => part.length > 0)
           .join(' — '),

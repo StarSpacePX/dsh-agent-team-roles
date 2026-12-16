@@ -154,7 +154,7 @@ const styles = {
     font: 'inherit',
     fontWeight: 600,
   },
-// 覆盖标记画真正的左边框，不用 boxShadow inset：行有 5px 圆角，内阴影会顺着圆角绕成「{」形。
+// 未勾选标记画真正的左边框，不用 boxShadow inset：行有 5px 圆角，内阴影会顺着圆角绕成「{」形。
 // 左侧两个圆角压平，笔画才是直的。
   lineOverride: {
     borderLeft: `2px solid ${T.divider}`,
