@@ -33,14 +33,12 @@ function TeamChatStats({ p }) {
             h('span', { style: chatStyles.statLabel }, '排队中'),
           )
         : null,
-      folded.tasks.length > 0
-        ? h(
-            'span',
-            { style: chatStyles.stat },
-            h('span', { style: chatStyles.statValue }, folded.tasks.length),
-            h('span', { style: chatStyles.statLabel }, '任务'),
-          )
-        : null,
+      h(
+        'span',
+        { style: chatStyles.stat },
+        h('span', { style: chatStyles.statValue }, folded.tasks.length),
+        h('span', { style: chatStyles.statLabel }, '任务'),
+      ),
       folded.hasMore ? h('span', { style: chatStyles.note }, '（历史未载完）') : null,
     ),
 // 统计与成员之间一条竖分隔；名单读的是合成后的 roster（Lead 是 Team 根会话，日志里没有它的记录）。

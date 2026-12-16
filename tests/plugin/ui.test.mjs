@@ -283,7 +283,7 @@ test('C4: 账本和名册都空时说「本会话还没有群聊记录」', asyn
   }
 })
 
-test('C5: 宿主 markdown 渲染器永远拿到完整 labels，缺渲染器时退回纯文本', async () => {
+test('C5: 未展开只把第一行交给 markdown 渲染，展开后才渲染全文；缺渲染器时退回 pre', async () => {
   const seen = []
   const primitives = {
     MarkdownText: (props) => {
@@ -294,17 +294,25 @@ test('C5: 宿主 markdown 渲染器永远拿到完整 labels，缺渲染器时�
       return { type: 'span', props: { 'data-md': props.text }, children: [props.text] }
     },
   }
+  const full = '\n# 待命确认\n\n正文一段'
   const projection = projectionOf({
-    messages: [messageOf('m1', 'lead-1', 'lead', 'devtest', '开发测试', '正文一段', 1)],
+    messages: [messageOf('m1', 'lead-1', 'lead', 'devtest', '开发测试', full, 1)],
   })
   let panel = await mountPanel({ primitives, teamLogReply: () => projection })
   try {
     await panel.mountChat()
     await settleAsync(panel)
-    assert.ok(seen.length >= 1, '宿主渲染器一次都没被调用')
+    assert.ok(seen.length >= 1, '未展开应走宿主渲染器')
+    assert.equal(seen.at(-1).text, '# 待命确认', '未展开只该把第一行非空文字交给渲染器')
+    assert.ok(panel.text().includes('# 待命确认'), `未展开应显示第一行原文：${panel.text()}`)
+    assert.ok(!panel.text().includes('正文一段'), '未展开不该显示后面的行')
+    const before = seen.length
+    await clickNode(panel, buttonWith(panel.tree, '展开'))
+    await settleAsync(panel)
+    assert.ok(seen.length > before, '展开后宿主渲染器没重新渲染')
     const last = seen.at(-1)
     assert.equal(last.variant, 'body', '正文没按 body 变体渲染')
-    assert.equal(last.text, '正文一段')
+    assert.equal(last.text, full)
     assert.equal(last.labels.code.copyLabel, '复制', `labels 没补全：${JSON.stringify(last.labels)}`)
     assert.equal(last.labels.code.toolbarLabels.wrapLabel, '换行')
     const style = findNode(
@@ -321,9 +329,13 @@ test('C5: 宿主 markdown 渲染器永远拿到完整 labels，缺渲染器时�
   try {
     await panel.mountChat()
     await settleAsync(panel)
+    const first = findNode(panel.tree, (node) => node.type === 'pre')
+    assert.ok(first, '没有宿主渲染器时未展开也应退回 pre 纯文本')
+    assert.equal(first.children[0], '# 待命确认')
+    await clickNode(panel, buttonWith(panel.tree, '展开'))
+    await settleAsync(panel)
     const pre = findNode(panel.tree, (node) => node.type === 'pre')
-    assert.ok(pre, '没有宿主渲染器时应该退回 pre 纯文本')
-    assert.equal(pre.children[0], '正文一段')
+    assert.equal(pre.children[0], full)
   } finally {
     panel.dispose()
   }

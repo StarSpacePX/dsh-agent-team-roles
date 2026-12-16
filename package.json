@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-team-roles",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "dsh 的角色系统，自由掌控每一个会话：全方位可视化自定义角色卡片（AGENTS.md / 模型 / 工具 / 技能 / MCP）；新建会话、团队 Lead 创建成员都来自预定义的角色卡片；自带极简群聊，成员消息一目了然。",
   "license": "MIT",
   "author": "StarSpacePX",
@@ -58,14 +58,14 @@
   },
   "dependencies": {
     "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-agent": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-fs": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-home-paths": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-session": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-tools": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-util-values": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-working-directory": "^0.2.2-rc.5",
+    "@deepseek-ai/dsh-agent": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-fs": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-home-paths": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-session": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-util-values": ">=0.2.2-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-working-directory": ">=0.2.2-rc.5 <0.4.0-0",
     "@deepseek-ai/schemastery": "^3.18.0"
   },
   "devDependencies": {

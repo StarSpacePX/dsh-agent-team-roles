@@ -203,10 +203,20 @@ function TeamChatView(props) {
     if (node === null || node === undefined) return;
     resetHostScroll(node);
   }, []);
-// 首帧数据还没到（账本是异步读的）时这一页先走空态，但根节点同样要带 ref：
-// 「打开就在最上面」的 layout effect 只跑一次，挂载时拿不到节点就永远不生效。
-  if (folded.messages.length === 0 && folded.members.length === 0) {
+// 首帧快照还没到（SSE 首帧 / 账本异步读）：先显示加载中，不能误报「还没有群聊记录」。
+// 根节点同样带 ref，「打开就在最上面」的 layout effect 只跑一次。
+  if (page === null) {
+    return h(
+      'div',
+      { ref: rootRef, style: chatStyles.root },
+      h('style', { key: 'atr-md-css' }, MARKDOWN_CSS),
+      h('div', { style: chatStyles.card }, h('div', { style: chatStyles.hint }, '正在加载群聊记录…')),
+    );
+  }
+
+// 首帧数据已到且确实没有任何成员与消息时才算空态。
 // 窗口被截断时的空页签不能声称这个会话从没有过团队：要说清记录在哪，并提供往前翻。
+  if (folded.messages.length === 0 && folded.members.length === 0) {
     const truncated = canPage === true && folded.hasMore === true;
     return h('div', { ref: rootRef, style: chatStyles.root }, h(TeamChatEmpty, { p: { truncated, scan, runScan } }));
   }
@@ -224,9 +234,8 @@ function TeamChatView(props) {
   return h(
     'div',
     { ref: rootRef, style: chatStyles.root },
-// 宿主 markdown 容器带 white-space: pre-wrap，段落又有 16px 上下外边距，同一个空行被算两遍（实测块间距 56px）。
-// 这里只把块级元素外边距归零（pre-wrap 保留，单换行折行不受影响），块间距回到「一个空行 = 一行高」。
-// 用重复类名提高选择器权重，压过宿主 CSS module 的同权重规则。
+// 群聊 Markdown 的作用域样式：把宿主 markdown 根节点拉回正文字号、块间距归零、块间换行折叠。
+// 详见 markdown-style.js 的 MARKDOWN_CSS。
     h('style', { key: 'atr-md-css' }, MARKDOWN_CSS),
 // 三段各成一张卡：统计+成员 / 角色依赖图 / 消息流（最后一张吃掉剩余高度）。
     h('div', { style: chatStyles.card }, h(TeamChatStats, { p })),

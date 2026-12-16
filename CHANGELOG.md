@@ -2,6 +2,10 @@
 
 按版本记改动，格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号照 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [5.0.1] - 2026-12-16
+
+- 优化群聊显示。
+
 ## [5.0.0] - 2026-12-15
 
 ### 新增

@@ -1,5 +1,5 @@
 // 客户端真源码（lib/client.js 是构建产物，勿手改）。
-// 群聊页签下半段：消息流（左色轨 + 谁→谁 + markdown 正文，右侧时间与送达状态一行一列）。
+// 群聊页签下半段：消息流（左色轨 + 谁→谁 + 正文，右侧时间与送达状态一行一列）。
 
 import { React, h } from './../react.js';
 import { chatStyles } from './../styles.js';
@@ -8,33 +8,35 @@ import { Markdown } from './../markdown.js';
 import { blockText, formatClock } from './fold.js';
 import { MARKDOWN_CLASS } from './markdown-style.js';
 
-/** 正文折叠点：前 3 行内有 markdown 标题就用标题（标题行常显、其后折叠）；
- * 没有标题就前 3 行常显。返回要常显的头和要折叠的尾。 */
+/** 正文折叠点：未展开只显示第一行有内容的文字（纯文本），其余折叠。 */
 function collapseAt(text) {
   if (typeof text !== 'string') return { head: String(text ?? ''), rest: '' };
   const lines = text.split('\n');
-  const heading = lines.slice(0, 3).findIndex((line) => /^#{1,6}\s+/.test(line.trim()));
-  if (heading >= 0) return { head: lines.slice(0, heading + 1).join('\n'), rest: lines.slice(heading + 1).join('\n') };
-  if (lines.length <= 3) return { head: text, rest: '' };
-  return { head: lines.slice(0, 3).join('\n'), rest: lines.slice(3).join('\n') };
+  const first = lines.findIndex((line) => line.trim() !== '');
+  if (first === -1) return { head: '', rest: '' };
+  return {
+    head: lines[first].trim(),
+    rest: lines.slice(first + 1).join('\n'),
+  };
 }
 
-/** 一条消息的正文：默认折叠，点「展开」看全文。 */
+/** 一条消息的正文：未展开只显示第一行有内容的文字（同样走 markdown 渲染），点「展开」看全文。 */
 function MessageBody({ text }) {
   const [expanded, setExpanded] = React.useState(false);
   const { head, rest } = collapseAt(text);
   const foldable = rest.trim() !== '';
-  const shown = expanded === true || foldable === false ? text : head;
+  const shown = expanded === true ? text : head;
+  const body = Markdown === null
+    ? h('pre', { style: chatStyles.body }, shown)
+    : h(
+        'div',
+        { className: MARKDOWN_CLASS, style: chatStyles.body },
+        h(Markdown, { text: shown, variant: 'body' }),
+      );
   return h(
     React.Fragment,
     null,
-    Markdown === null
-      ? h('pre', { style: chatStyles.body }, shown)
-      : h(
-          'div',
-          { className: MARKDOWN_CLASS, style: chatStyles.body },
-          h(Markdown, { text: shown, variant: 'body' }),
-        ),
+    body,
     foldable
       ? h(
           'button',

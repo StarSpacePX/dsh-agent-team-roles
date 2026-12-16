@@ -105,8 +105,28 @@ function useTeamStream(sessionId, teamId) {
         return { ...current, messages };
       });
     };
+// 首帧名册来自缓存时，宿主会在现读完成后补一帧名册/任务板；只替换这几项，不动消息。
+    const onRoster = (event) => {
+      let next;
+      try {
+        next = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (next === null || typeof next !== 'object') return;
+      setPage((current) => {
+        if (current === null) return current;
+        return {
+          ...current,
+          ...(Array.isArray(next.members) ? { members: next.members } : null),
+          ...(Array.isArray(next.tasks) ? { tasks: next.tasks } : null),
+          ...(Array.isArray(next.routes) ? { routes: next.routes } : null),
+        };
+      });
+    };
     source.addEventListener('snapshot', onSnapshot);
     source.addEventListener('rows', onRows);
+    source.addEventListener('roster', onRoster);
     return () => {
       try {
         source.close();
